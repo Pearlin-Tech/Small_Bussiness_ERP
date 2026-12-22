@@ -65,10 +65,11 @@ enum ExpenseStatus {
 
 model User {
   id           String               @id @default(cuid())
+  firebaseUid  String?              @unique // Firebase Auth UID (passwords live in Firebase)
   email        String               @unique
   name         String
-  passwordHash String?              // Managed by approved auth solution
-  googleSub    String?              @unique // Optional future Google sign-in
+  passwordHash String?              // Unused legacy column (do not store passwords)
+  googleSub    String?              @unique // Unused legacy column
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
   memberships  BusinessMembership[]

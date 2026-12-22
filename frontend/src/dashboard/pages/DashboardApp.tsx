@@ -5,6 +5,8 @@ import { DashIcon, ModuleIcon } from '../components/IconsDash';
 import { ActionModals } from '../components/ActionModals';
 import { DashboardOverview } from './DashboardOverview';
 import { ModulesView } from './ModulesView';
+import { LiveTeamPanel } from '../../pages/LiveTeamPanel';
+import { useAuth } from '../../context/AuthContext';
 import { ALL_MODULES, INITIAL_DATASETS, ROLE_LABEL, ROLE_MODULES } from '../data/demoData';
 import { getInitials } from '../utils/format';
 import type {
@@ -18,8 +20,21 @@ import type {
   UserSession,
 } from '../types';
 
+interface AuthProfile {
+  user: { id: string; name: string; email: string };
+  memberships: { id: string; businessId: string; businessName: string; city: string; role: string; status: string }[];
+  activeMembership: {
+    id: string;
+    businessId: string;
+    role: string;
+    status: string;
+    business: { id: string; name: string; city: string };
+  } | null;
+}
+
 interface Props {
   initialSession?: UserSession | null;
+  authProfile?: AuthProfile | null;
   onNavigate: (path: string) => void;
   aiSlot?: React.ReactNode; // Reserved future AI assistant extension point (no fake button rendered)
 }
@@ -41,7 +56,8 @@ const GROUPS: { key: 'workspace' | 'sales' | 'operations' | 'finance' | 'admin';
   { key: 'admin', label: 'Administration' },
 ];
 
-export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Props) {
+export function DashboardApp({ initialSession, authProfile = null, onNavigate, aiSlot = null }: Props) {
+  const { switchBusiness: authSwitchBusiness, signOut: authSignOut } = useAuth();
   const [session, setSession] = useState<UserSession>(initialSession || DEFAULT_SESSION);
   const [datasets, setDatasets] = useState<Record<BusinessId, BusinessDataset>>(INITIAL_DATASETS);
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
@@ -55,7 +71,19 @@ export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Prop
   const [profileOpen, setProfileOpen] = useState(false);
   const [actionModal, setActionModal] = useState<QuickActionKind>(null);
 
-  const dataset = datasets[session.businessId];
+  const demoKey: BusinessId = session.businessId === 'mehta' ? 'mehta' : 'aarav';
+  const dataset = useMemo(() => {
+    const base = datasets[demoKey];
+    if (!authProfile?.activeMembership?.business) return base;
+    return {
+      ...base,
+      business: {
+        ...base.business,
+        name: authProfile.activeMembership.business.name,
+        city: authProfile.activeMembership.business.city || base.business.city,
+      },
+    };
+  }, [datasets, demoKey, authProfile]);
   const allowedModules = ROLE_MODULES[session.role];
   const unreadAlerts = dataset.alerts.filter((a) => a.unread).length;
   const lowStockBadge = dataset.products.filter((p) => p.stock <= p.threshold).length;
@@ -87,13 +115,17 @@ export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Prop
   const activeTitle = ALL_MODULES.find((m) => m.id === activeModule)?.label || 'Dashboard';
 
   const mutate = (fn: (ds: BusinessDataset) => BusinessDataset) => {
-    setDatasets((prev) => ({ ...prev, [session.businessId]: fn(prev[session.businessId]) }));
+    setDatasets((prev) => ({ ...prev, [demoKey]: fn(prev[demoKey]) }));
   };
 
-  const switchBusiness = (id: BusinessId) => {
+  const switchBusiness = (id: string) => {
     if (id === session.businessId) return;
+    if (authProfile) {
+      authSwitchBusiness(id);
+      return;
+    }
     setLoading(true);
-    setSession((s) => ({ ...s, businessId: id }));
+    setSession((s) => ({ ...s, businessId: id as BusinessId }));
     setActiveModule('dashboard');
   };
 
@@ -190,17 +222,25 @@ export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Prop
               <strong>{activeTitle}</strong>
             </div>
             {/* Business selector shown ONLY when user belongs to multiple businesses */}
-            {session.businessIds.length > 1 && (
+            {(authProfile ? authProfile.memberships.length > 1 : session.businessIds.length > 1) && (
               <GlideSelect
                 ariaLabel="Switch business workspace"
-                value={session.businessId}
-                options={session.businessIds.map((id) => ({
-                  value: id,
-                  label: datasets[id].business.name,
-                  tag: datasets[id].business.city,
-                }))}
-                onChange={(val: string) => switchBusiness(val as BusinessId)}
-                menuWidth={210}
+                value={authProfile?.activeMembership?.businessId || session.businessId}
+                options={
+                  authProfile
+                    ? authProfile.memberships.map((m) => ({
+                        value: m.businessId,
+                        label: m.businessName,
+                        tag: m.role,
+                      }))
+                    : session.businessIds.map((id) => ({
+                        value: id,
+                        label: datasets[id].business.name,
+                        tag: datasets[id].business.city,
+                      }))
+                }
+                onChange={(val: string) => switchBusiness(val)}
+                menuWidth={220}
                 size="md"
               />
             )}
@@ -309,17 +349,28 @@ export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Prop
                     <strong style={{ display: 'block', fontSize: 13 }}>{session.name}</strong>
                     <span style={{ fontSize: 12, color: '#64748b' }}>{session.email}</span>
                   </div>
-                  <div style={{ padding: '4px 10px', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
-                    Preview role
-                  </div>
-                  {(['owner', 'manager', 'sales', 'purchasing'] as RoleKey[]).map((rk) => (
-                    <button key={rk} type="button" className="erp-menu-btn" onClick={() => switchDemoRole(rk)}>
-                      {session.role === rk ? DashIcon.check(14) : <span style={{ width: 14 }} />}
-                      {ROLE_LABEL[rk]}
-                    </button>
-                  ))}
+                  {!authProfile && (
+                    <>
+                      <div style={{ padding: '4px 10px', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                        Preview role
+                      </div>
+                      {(['owner', 'manager', 'sales', 'purchasing'] as RoleKey[]).map((rk) => (
+                        <button key={rk} type="button" className="erp-menu-btn" onClick={() => switchDemoRole(rk)}>
+                          {session.role === rk ? DashIcon.check(14) : <span style={{ width: 14 }} />}
+                          {ROLE_LABEL[rk]}
+                        </button>
+                      ))}
+                    </>
+                  )}
                   <div style={{ borderTop: '1px solid #e2e8f0', marginTop: 6, paddingTop: 6 }}>
-                    <button type="button" className="erp-menu-btn erp-menu-btn--danger" onClick={() => onNavigate('/login')}>
+                    <button
+                      type="button"
+                      className="erp-menu-btn erp-menu-btn--danger"
+                      onClick={async () => {
+                        if (authProfile) await authSignOut();
+                        onNavigate('/login');
+                      }}
+                    >
                       {DashIcon.logout(15)}
                       Sign out
                     </button>
@@ -331,7 +382,12 @@ export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Prop
         </header>
 
         <main className="erp-content" key={`${session.businessId}-${activeModule}`}>
-          {activeModule === 'dashboard' ? (
+          {activeModule === 'team' && authProfile ? (
+            <LiveTeamPanel
+              currentUserId={authProfile.user.id}
+              currentRole={authProfile.activeMembership?.role || 'SALES'}
+            />
+          ) : activeModule === 'dashboard' ? (
             <DashboardOverview
               dataset={dataset}
               session={session}

@@ -7,25 +7,101 @@ import './styles/auth.css';
 import './styles/dashboard.css';
 import { HomePage } from './pages/HomePage';
 import { AuthPage } from './pages/AuthPage';
+import { SetupBusinessScreen, SuspendedScreen, VerifyEmailScreen } from './pages/OnboardingScreens';
 import { DashboardApp } from './dashboard/pages/DashboardApp';
 import { RouteTransition } from './components/RouteTransition';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
-const AUTH_PATHS = new Set([
-  '/login',
-  '/register',
-  '/reset-password',
-  '/reset-link',
-  '/reset-expired',
-  '/session-expired',
-]);
+const AUTH_PATHS = new Set(['/login', '/register', '/reset-password']);
 
 function isAuthPath(path) {
   return AUTH_PATHS.has(path);
 }
 
+function ProtectedWorkspace({ onNavigate }) {
+  const { fbUser, profile, authReady, profileLoading, profileError, reloadProfile, signOut } = useAuth();
+
+  if (!authReady || profileLoading) {
+    return (
+      <div className="pine-shell" style={{ display: 'grid', placeItems: 'center' }}>
+        <div style={{ textAlign: 'center', color: '#3a423e', fontFamily: 'var(--font-sans)' }}>
+          <strong>Loading your workspace…</strong>
+        </div>
+      </div>
+    );
+  }
+
+  if (!fbUser) {
+    return <AuthPage mode="login" onNavigate={onNavigate} />;
+  }
+
+  if (!fbUser.emailVerified) {
+    return <VerifyEmailScreen />;
+  }
+
+  if (profileError) {
+    return (
+      <div className="pine-shell" style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
+        <div className="pine-formbox">
+          <h1>Unable to connect</h1>
+          <p className="pine-sub">{profileError}</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <button type="button" className="pine-btn" style={{ flex: '1 1 180px', width: 'auto' }} onClick={() => reloadProfile()}>
+              Retry
+            </button>
+            <button
+              type="button"
+              className="pine-back"
+              style={{ minHeight: 54, padding: '0 22px', whiteSpace: 'nowrap', flexShrink: 0 }}
+              onClick={signOut}
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Verified user with ZERO memberships => Owner onboarding ("Set up your business").
+  // Invited employees already have a membership row, so they NEVER see this screen.
+  if (!profile || !profile.memberships || profile.memberships.length === 0) {
+    return <SetupBusinessScreen />;
+  }
+
+  if (profile.activeMembership?.status === 'SUSPENDED') {
+    return <SuspendedScreen />;
+  }
+
+  const roleMap = {
+    OWNER: 'owner',
+    MANAGER: 'manager',
+    SALES: 'sales',
+    PURCHASING: 'purchasing',
+  };
+
+  const active = profile.activeMembership;
+  const session = {
+    name: profile.user.name,
+    email: profile.user.email,
+    role: roleMap[active.role] || 'sales',
+    roleLabel: active.role,
+    businessId: active.businessId,
+    businessIds: profile.memberships.map((m) => m.businessId),
+  };
+
+  return (
+    <DashboardApp
+      key={active.businessId}
+      initialSession={session}
+      authProfile={profile}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
 function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
-  const [session, setSession] = useState(null);
   const [transition, setTransition] = useState({ phase: 'idle', targetTone: 'light' });
   const timersRef = useRef([]);
 
@@ -60,7 +136,6 @@ function App() {
     const targetTone = isAuthPath(nextPath) ? 'light' : 'dark';
     setTransition({ phase: 'close', targetTone });
 
-    // Swap route underneath closed iris circle, then open cleanly
     const t1 = window.setTimeout(() => {
       window.history.pushState({}, '', nextPath);
       setPathname(nextPath);
@@ -77,25 +152,16 @@ function App() {
 
   const renderPage = () => {
     if (pathname === '/app' || pathname.startsWith('/app/')) {
-      return <DashboardApp initialSession={session} onNavigate={navigate} />;
+      return <ProtectedWorkspace onNavigate={navigate} />;
     }
     if (pathname === '/login') {
-      return <AuthPage mode="login" onNavigate={navigate} onEnterWorkspace={(s) => { setSession(s); navigate('/app'); }} />;
+      return <AuthPage mode="login" onNavigate={navigate} />;
     }
     if (pathname === '/register') {
       return <AuthPage mode="register" onNavigate={navigate} />;
     }
     if (pathname === '/reset-password') {
       return <AuthPage mode="reset-password" onNavigate={navigate} />;
-    }
-    if (pathname === '/reset-link') {
-      return <AuthPage mode="reset-link" onNavigate={navigate} />;
-    }
-    if (pathname === '/reset-expired') {
-      return <AuthPage mode="reset-expired" onNavigate={navigate} />;
-    }
-    if (pathname === '/session-expired') {
-      return <AuthPage mode="session-expired" onNavigate={navigate} />;
     }
     return <HomePage onNavigate={navigate} />;
   };
@@ -111,7 +177,9 @@ function App() {
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(
   <React.StrictMode>
-    <App />
+    <AuthProvider>
+      <App />
+    </AuthProvider>
   </React.StrictMode>
 );
 
