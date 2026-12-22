@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "domain": "palettes",
+  "entries": [
+    {
+      "id": "palette-coastal-limestone",
+      "name": "Coastal Limestone & Slate",
+      "tags": ["hotel", "coastal", "hospitality", "boutique", "editorial", "warm", "calm", "spacious", "travel", "booking"],
+      "contexts": ["hospitality", "editorial", "wellness", "travel"],
+      "densityFit": ["spacious", "standard"],
+      "roles": {
+        "background": "#f7f4ef",
+        "surface": "#efeae1",
+        "foreground": "#1e272e",
+        "muted": "#556068",
+        "accent": "#2d5f6b",
+        "border": "#d6cfc3"
+      },
+      "reason": "Warm mineral neutrals and deep sea-slate ink evoke daylight hospitality without clinical whiteness",
+      "constraints": ["Verify >=4.5:1 contrast for muted text and buttons over actual photography", "Override only if existing brand colors are locked"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "palette-ops-crisp-slate",
+      "name": "Crisp Slate Analytics",
+      "tags": ["dashboard", "saas", "analytics", "ops", "admin", "dense", "data", "fintech", "internal-tool", "technical"],
+      "contexts": ["dashboard", "analytics", "web-app", "fintech"],
+      "densityFit": ["dense", "standard"],
+      "roles": {
+        "background": "#f6f8fa",
+        "surface": "#ffffff",
+        "foreground": "#17202a",
+        "muted": "#51606f",
+        "accent": "#1d4ed8",
+        "border": "#d8e0e8"
+      },
+      "reason": "Quiet cool neutrals keep high-density tables and charts legible while reserving saturated blue strictly for active states",
+      "constraints": ["Never encode status using color alone; pair with labels/icons", "Add separate dark-mode tokens if dark theme is requested"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "palette-roastery-paper-espresso",
+      "name": "Warm Paper & Espresso",
+      "tags": ["coffee", "roaster", "cafe", "bakery", "artisan", "craft", "warm", "food", "local", "organic"],
+      "contexts": ["food-beverage", "ecommerce", "local-business", "artisan"],
+      "densityFit": ["spacious", "standard"],
+      "roles": {
+        "background": "#f8f3eb",
+        "surface": "#efe6d8",
+        "foreground": "#251a14",
+        "muted": "#625045",
+        "accent": "#8c4a27",
+        "border": "#d8cbb8"
+      },
+      "reason": "Grounded kraft-paper and roasted tones feel tactile and specific to craft food/beverage brands",
+      "constraints": ["Verify white button label contrast against the copper/rust accent", "Avoid pairing with neon or purple gradients"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "palette-editorial-monochrome-ink",
+      "name": "Paper Ink Monochrome",
+      "tags": ["editorial", "portfolio", "minimal", "architecture", "studio", "agency", "docs", "reading", "clean"],
+      "contexts": ["portfolio", "editorial", "creative-studio", "documentation"],
+      "densityFit": ["spacious", "standard", "dense"],
+      "roles": {
+        "background": "#fafaf9",
+        "surface": "#f0f0ed",
+        "foreground": "#141413",
+        "muted": "#575753",
+        "accent": "#141413",
+        "border": "#d9d9d4"
+      },
+      "reason": "Near-zero chroma lets real photography, typography, and work samples carry all visual color",
+      "constraints": ["Use a clear focus ring color if focus contrast against black elements needs emphasis", "Keep hierarchy strong via weight and spacing"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "palette-technical-zinc-teal",
+      "name": "Technical Zinc & Deep Teal",
+      "tags": ["developer", "devtool", "docs", "api", "cli", "technical", "saas", "modern", "spec"],
+      "contexts": ["developer-tool", "documentation", "saas"],
+      "densityFit": ["standard", "dense"],
+      "roles": {
+        "background": "#f5f7f7",
+        "surface": "#ffffff",
+        "foreground": "#162121",
+        "muted": "#4f5f5f",
+        "accent": "#0f6e6e",
+        "border": "#cfd9d9"
+      },
+      "reason": "Distinguishes technical docs and developer products from default blue/purple SaaS templates while staying calm and crisp",
+      "constraints": ["Test syntax-highlight colors independently on code blocks", "Maintain >=4.5:1 contrast on inline code pills"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "palette-dark-studio-obsidian",
+      "name": "Obsidian Studio Dark",
+      "tags": ["dark", "dark-mode", "studio", "creative", "portfolio", "agency", "product", "modern", "expressive"],
+      "contexts": ["portfolio", "creative-studio", "dark-theme-app"],
+      "densityFit": ["spacious", "standard", "dense"],
+      "roles": {
+        "background": "#101214",
+        "surface": "#181c20",
+        "foreground": "#eef1f4",
+        "muted": "#a1acb7",
+        "accent": "#7ab8d9",
+        "border": "#2a3138"
+      },
+      "reason": "Low-glare charcoal surfaces and soft ink preserve hierarchy without glowing neon borders",
+      "constraints": ["Verify normal text stays >=4.5:1 on both background and surface", "Use visible borders instead of drop shadows in dark mode"],
+      "provenance": "original-designforge-catalog"
+    }
+  ]
+}

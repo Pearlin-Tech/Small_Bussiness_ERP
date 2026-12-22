@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "domain": "typography",
+  "entries": [
+    {
+      "id": "type-editorial-serif-sans",
+      "name": "Editorial Serif Display + Humanist Sans",
+      "tags": ["editorial", "hotel", "hospitality", "boutique", "storytelling", "luxury", "warm", "spacious", "portfolio", "magazine"],
+      "contexts": ["hospitality", "editorial", "brand-story", "portfolio"],
+      "densityFit": ["spacious", "standard"],
+      "displayRole": "High-contrast serif (e.g. Playfair/Fraunces/Newsreader class)",
+      "bodyRole": "Humanist sans-serif with open apertures, 16-18px base, 1.6 line-height, max 65ch measure",
+      "reason": "Pairs atmospheric warmth in headings with calm legibility for booking and story copy",
+      "constraints": ["Avoid tiny serif body text", "Check heading optical size on 390px screens", "Load at most 2 families and 3-4 weights"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "type-dashboard-tabular-sans",
+      "name": "Compact Grotesque + Tabular Numerals",
+      "tags": ["dashboard", "saas", "analytics", "ops", "admin", "dense", "data", "table", "fintech", "internal-tool"],
+      "contexts": ["dashboard", "analytics", "web-app", "fintech"],
+      "densityFit": ["dense", "standard"],
+      "displayRole": "Neutral grotesque sans with crisp weights (500-600) and tight heading tracking",
+      "bodyRole": "Same grotesque sans at 14-15px with font-variant-numeric: tabular-nums for metrics and tables",
+      "reason": "Keeps columns aligned and scans fast across dense KPI cards, tables, and filters",
+      "constraints": ["Keep body text >= 14px for readability", "Enable tabular-nums on numeric columns", "Avoid decorative display fonts in data chrome"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "type-technical-sans-mono",
+      "name": "Clean Neo-Grotesque + Code Monospace",
+      "tags": ["docs", "developer", "cli", "api", "technical", "devtool", "spec", "reference", "minimal"],
+      "contexts": ["documentation", "developer-tool", "saas", "spec-sheet"],
+      "densityFit": ["standard", "dense"],
+      "displayRole": "Crisp neo-grotesque sans with clear weight steps between h1/h2/h3",
+      "bodyRole": "Neutral sans body (15-16px, 1.65 line-height) paired with monospace strictly for code, IDs, and metadata",
+      "reason": "Separates prose explanations from commands, endpoints, and structured specs effortlessly",
+      "constraints": ["Reserve monospace for code/data labels, not full paragraphs", "Keep line measure <= 72ch in docs prose"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "type-artisan-warm-pair",
+      "name": "Soft Slab/Serif + Friendly Sans",
+      "tags": ["coffee", "roaster", "bakery", "cafe", "craft", "food", "local", "warm", "consumer", "organic"],
+      "contexts": ["food-beverage", "ecommerce", "local-business", "artisan"],
+      "densityFit": ["spacious", "standard"],
+      "displayRole": "Approachable soft serif or humanist slab for product and story titles",
+      "bodyRole": "Warm geometric or humanist sans for tasting notes, prices, and ordering details",
+      "reason": "Balances handcrafted personality with quick scannability for menus and product pages",
+      "constraints": ["Ensure strong contrast on warm paper backgrounds", "Avoid overly playful script fonts for prices or buttons"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "type-studio-expressive-grotesk",
+      "name": "Confident Grotesk Display + Quiet Body",
+      "tags": ["agency", "studio", "creative", "portfolio", "bold", "architecture", "modern", "minimal"],
+      "contexts": ["creative-studio", "portfolio", "product-launch"],
+      "densityFit": ["spacious", "standard"],
+      "displayRole": "Expressive grotesk display with disciplined scale contrast and tight leading (1.05-1.15)",
+      "bodyRole": "Understated sans at 16px keeping captions and metadata calm",
+      "reason": "Creates clear focal hierarchy so work samples and imagery remain the hero",
+      "constraints": ["Prevent single-word color/italic gimmick accents in headlines", "Test wrapping of large display titles on mobile"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "type-system-fast-stack",
+      "name": "Native System UI Stack",
+      "tags": ["fast", "zero-dependency", "performance", "utility", "tool", "minimal", "accessible", "static", "html"],
+      "contexts": ["utility", "internal-tool", "performance-first", "html-starter"],
+      "densityFit": ["spacious", "standard", "dense"],
+      "displayRole": "system-ui, -apple-system, Segoe UI, sans-serif with strong size/weight hierarchy",
+      "bodyRole": "Same system stack, zero webfont network cost, instant first paint",
+      "reason": "Eliminates font downloads, layout shift, and licensing overhead when brand fonts are unspecified",
+      "constraints": ["Rely on deliberate scale, weight, and spacing rhythm since glyphs are familiar", "Verify line-height parity across macOS/Windows"],
+      "provenance": "original-designforge-catalog"
+    }
+  ]
+}

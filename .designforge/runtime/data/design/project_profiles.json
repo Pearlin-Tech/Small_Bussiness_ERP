@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "domain": "project_profiles",
+  "precedenceTiers": [
+    {
+      "tier": 1,
+      "id": "developer-requirements",
+      "label": "Explicit developer requirements and brand constraints"
+    },
+    {
+      "tier": 2,
+      "id": "developer-references",
+      "label": "Developer-supplied references and their assigned aspects"
+    },
+    {
+      "tier": 3,
+      "id": "existing-conventions",
+      "label": "Existing project design conventions and installed dependencies"
+    },
+    {
+      "tier": 4,
+      "id": "discovered-inspiration",
+      "label": "Relevant discovered inspiration (uninspected until viewed)"
+    },
+    {
+      "tier": 5,
+      "id": "original-recommendations",
+      "label": "Original project-profile and catalog recommendations"
+    }
+  ],
+  "entries": [
+    {
+      "id": "portfolio",
+      "label": "Creative / Engineering Portfolio",
+      "keywords": ["portfolio", "personal", "designer", "developer", "creative", "showcase", "case-study", "freelance", "studio", "work"],
+      "userGoals": ["Evaluate craft, taste, and problem-solving depth quickly", "Browse selected case studies and initiate contact"],
+      "primaryActions": ["Open a case study", "Start an inquiry or view resume"],
+      "visualHierarchy": "Strong typographic hero paired with one focal artifact, followed by curated case-study index with clear visual pacing.",
+      "pageStructure": ["Compact header with work/about/contact + optional motion toggle", "Expressive hero statement + focal visual", "Filterable selected work grid", "Case-study preview dialog or detail view", "Process/capabilities note", "Contact footer"],
+      "typographyAndCopy": "Confident display heading with tight tracking, crisp short case-study summaries, measurable outcomes over vague slogans.",
+      "photographyAndIllustration": "Cohesive art-directed studies, UI mocks, or real project screenshots with consistent aspect ratios. Label AI-generated conceptual visuals honestly.",
+      "colorAndSpacing": "High-contrast dark obsidian or crisp paper-light canvas with one restrained accent and generous gallery breathing room.",
+      "motion": {
+        "defaultLevel": "standard",
+        "scroll": "Subtle scroll progress indicator and progressive compositor-safe section reveals (never stuck at opacity 0).",
+        "text": "Replayable display headline entrance with crisp easing.",
+        "container": "View Transition or gentle opacity/transform transitions on work filtering and card expansion.",
+        "page": "Cross-fade or View Transition between index and detail panels."
+      },
+      "responsiveAndAccessibility": "Single-column case stack on mobile with 44px minimum controls, keyboard-navigable dialogs, explicit focus rings, and prefers-reduced-motion support.",
+      "recommendedDiscoveryAspects": ["layout", "typography", "art-direction", "motion", "scroll", "page-transition"],
+      "recommendedDiscoveryStyles": ["editorial", "expressive", "dark", "minimal"]
+    },
+    {
+      "id": "saas",
+      "label": "SaaS / Software Product",
+      "keywords": ["saas", "software", "platform", "b2b", "startup", "devtool", "api", "product", "pricing", "workspace", "app"],
+      "userGoals": ["Understand what the product solves in under 5 seconds", "Verify trustworthiness, pricing, and integration fit"],
+      "primaryActions": ["Start free trial or sign up", "Book a demo or explore live docs"],
+      "visualHierarchy": "Clear value-prop hero with annotated product UI preview, scannable proof bands, feature workflows, pricing clarity, and low-friction CTA.",
+      "pageStructure": ["Sticky nav with product/pricing/docs/CTA", "Hero with headline, subhead, primary/secondary CTA, and UI frame", "Customer proof or capability strip", "3-4 focused workflow sections", "Transparent pricing comparison", "FAQ + final CTA footer"],
+      "typographyAndCopy": "Clean neo-grotesk hierarchy with tabular numerals for metrics and pricing. Concrete verbs over buzzwords.",
+      "photographyAndIllustration": "Authentic product UI screenshots, clean architecture diagrams, or minimal geometric illustrations rather than generic stock handshakes.",
+      "colorAndSpacing": "Neutral light or dark surfaces, high-contrast primary CTA color, structured 12-column rhythm with moderate density.",
+      "motion": {
+        "defaultLevel": "subtle",
+        "scroll": "Restrained section fade/slide reveals; keep hero CTA immediately visible.",
+        "text": "Minimal or instant headline rendering so value proposition is readable immediately.",
+        "container": "Smooth tab/toggle transitions for pricing billing intervals and interactive UI previews.",
+        "page": "Instant or fast opacity transition across docs and marketing routes."
+      },
+      "responsiveAndAccessibility": "Clear stacked pricing cards on mobile, accessible toggle switches, high-contrast form validation, and zero autoplay distractions.",
+      "recommendedDiscoveryAspects": ["layout", "copy", "components", "navigation", "responsive"],
+      "recommendedDiscoveryStyles": ["clean", "modern", "minimal", "standard"]
+    },
+    {
+      "id": "ecommerce",
+      "label": "E-commerce / Storefront",
+      "keywords": ["ecommerce", "shop", "store", "storefront", "checkout", "cart", "product", "catalog", "retail", "merch"],
+      "userGoals": ["Scan products, compare options, inspect details, and complete purchase confidently", "Find sizing, shipping, and return clarity fast"],
+      "primaryActions": ["Add to bag / buy now", "Filter and browse product collection"],
+      "visualHierarchy": "Visual-first merchandising grid, prominent price and availability metadata, frictionless category filters, and reassuring checkout flow.",
+      "pageStructure": ["Nav with category links, search, and bag trigger", "Featured collection hero", "Filterable product grid with consistent photo ratios", "Product detail view with gallery, variants, and specs", "Trust/shipping/returns band", "Newsletter and support footer"],
+      "typographyAndCopy": "Readable product titles, clear tabular prices, concise material/care specs, and honest shipping/return notices.",
+      "photographyAndIllustration": "Consistent real product photography with matching lighting and aspect ratios. Never fabricate AI photos representing actual goods for sale.",
+      "colorAndSpacing": "Quiet neutral background so product colors dominate; tight, consistent card alignment and predictable price placement.",
+      "motion": {
+        "defaultLevel": "subtle",
+        "scroll": "Keep product rows immediately scannable; avoid sluggish reveals during fast scrolling.",
+        "text": "Instant legible headings and prices.",
+        "container": "Crisp image cross-fade on variant change, smooth drawer transition for cart/filters.",
+        "page": "Fast, predictable navigation with preserved scroll position when returning to collections."
+      },
+      "responsiveAndAccessibility": "2-column or 1-column mobile grid with thumb-friendly add-to-bag actions, descriptive alt text for variants, and accessible cart drawers.",
+      "recommendedDiscoveryAspects": ["photography", "components", "layout", "responsive", "navigation"],
+      "recommendedDiscoveryStyles": ["clean", "warm", "minimal", "editorial"]
+    },
+    {
+      "id": "hospitality",
+      "label": "Hospitality / Hotel & Travel",
+      "keywords": ["hospitality", "hotel", "resort", "boutique", "booking", "room", "suite", "travel", "restaurant", "wellness", "spa", "stay"],
+      "userGoals": ["Feel the atmosphere of the place and evaluate room types, location, and amenities", "Check dates/availability and complete a booking request"],
+      "primaryActions": ["Check availability / book a stay", "Explore rooms and amenities"],
+      "visualHierarchy": "Calm full-bleed or framed atmospheric lead, immediately reachable booking action, measured room showcases, location/dining narrative, and guest policies.",
+      "pageStructure": ["Uncluttered nav with brand wordmark, Rooms/Amenities/Location, and Book action", "Atmospheric hero with restrained tagline and clear booking bar/action", "Room showcase grid with specs and real photo slots", "Material/atmosphere story & local guide", "Policies & FAQ", "Contact/location footer"],
+      "typographyAndCopy": "Editorial serif or refined humanist pairing with relaxed measure, warm concrete language, exact occupancy/rate/check-in details.",
+      "photographyAndIllustration": "Authentic daylight property photography for rooms and facilities. Use non-deceptive material/atmosphere studies only when labeled; track missing room photos as missing.",
+      "colorAndSpacing": "Warm limestone, sand, muted coastal or botanical accents, generous vertical whitespace, and calm horizontal margins.",
+      "motion": {
+        "defaultLevel": "subtle",
+        "scroll": "Gentle vertical reveal pacing echoing architectural calm; no jarring parallax or heavy WebGL.",
+        "text": "Quiet fade-in or instant serif headline rendering.",
+        "container": "Soft border/image scale feedback on room cards and calm modal/drawer booking panel.",
+        "page": "Minimal cross-fade between sections and booking drawer."
+      },
+      "responsiveAndAccessibility": "Easy mobile booking action, readable date/guest form controls with 44px tap targets, strong contrast over any tinted surface, and calm reduced-motion defaults.",
+      "recommendedDiscoveryAspects": ["photography", "art-direction", "layout", "spacing", "typography", "color"],
+      "recommendedDiscoveryStyles": ["editorial", "warm", "calm", "spacious", "luxury"]
+    },
+    {
+      "id": "agency",
+      "label": "Agency / Creative Studio",
+      "keywords": ["agency", "studio", "consultancy", "collective", "design-studio", "branding", "creative-agency", "services"],
+      "userGoals": ["Gauge capability breadth, signature point of view, and client outcomes", "Confirm cultural fit and initiate a project conversation"],
+      "primaryActions": ["Explore selected work", "Book a discovery call / start a project"],
+      "visualHierarchy": "Distinctive typographic positioning statement, curated case-study proof, concise capabilities matrix, team/process credibility, and unmistakable inquiry path.",
+      "pageStructure": ["Minimal top bar with Work, Capabilities, About, Inquiry CTA", "Bold positioning hero", "Featured client case studies", "Capabilities & engagement model", "Selected client notes or outcomes", "Project inquiry band & footer"],
+      "typographyAndCopy": "Expressive display voice balanced by grounded, business-literate case descriptions and concrete deliverables.",
+      "photographyAndIllustration": "Curated campaign artifacts, editorial photography, or cohesive abstract studies clearly distinguished from authentic client work.",
+      "colorAndSpacing": "Intentional tonal contrast between sections, disciplined grid discipline, bold scale shifts rather than clutter.",
+      "motion": {
+        "defaultLevel": "standard",
+        "scroll": "Measured staggered reveals and sticky index pacing where helpful for long-form case storytelling.",
+        "text": "Choreographed hero line arrival with replayable or calm fallback.",
+        "container": "Interactive case-study card hover/expansion with touch fallback.",
+        "page": "Smooth section or case-study panel transitions."
+      },
+      "responsiveAndAccessibility": "Clean single-column case flow on mobile, explicit keyboard access to expandable cards, and strict respect for reduced-motion.",
+      "recommendedDiscoveryAspects": ["art-direction", "typography", "layout", "motion", "page-transition", "copy"],
+      "recommendedDiscoveryStyles": ["editorial", "bold", "expressive", "modern"]
+    },
+    {
+      "id": "dashboard",
+      "label": "Dashboard / Web App & Internal Tool",
+      "keywords": ["dashboard", "admin", "analytics", "console", "portal", "internal", "tool", "workspace", "crm", "metrics", "table", "monitoring"],
+      "userGoals": ["Monitor state, diagnose anomalies, filter records, and take accurate actions quickly", "Maintain focus across repeated daily sessions"],
+      "primaryActions": ["Inspect/filter data", "Execute a primary workflow action"],
+      "visualHierarchy": "Predictable shell (sidebar or top nav + workspace), crisp KPI strip, scannable data tables/charts, inline statuses, and fast contextual drawers.",
+      "pageStructure": ["Compact app header with search, context switcher, and account", "Persistent navigation rail", "Summary KPI row with clear delta semantics", "Primary table, chart, or queue workspace", "Detail drawer/panel and bulk actions"],
+      "typographyAndCopy": "Legible sans-serif UI scale with monospace or tabular-nums for metrics, IDs, and timestamps. Terse, unambiguous action labels.",
+      "photographyAndIllustration": "Minimal imagery; reserve avatars and restrained empty-state spots for clarity rather than decoration.",
+      "colorAndSpacing": "Low-fatigue neutral surfaces, disciplined status tokens (success/warn/error/info), compact spacing grid tuned for scanning density.",
+      "motion": {
+        "defaultLevel": "subtle",
+        "scroll": "No scroll choreography on operational views.",
+        "text": "Instant rendering of labels and data values.",
+        "container": "Fast 120-180ms transitions for drawers, popovers, and filter chips.",
+        "page": "Near-instant view switching to preserve operator speed."
+      },
+      "responsiveAndAccessibility": "Collapsible mobile navigation drawer, horizontally scrollable tables with sticky key column, full keyboard shortcuts/focus management, and non-color status labels.",
+      "recommendedDiscoveryAspects": ["components", "navigation", "layout", "responsive", "reduced-motion"],
+      "recommendedDiscoveryStyles": ["clean", "dense", "functional", "minimal"]
+    },
+    {
+      "id": "editorial",
+      "label": "Editorial / Publication & Essay",
+      "keywords": ["editorial", "blog", "magazine", "journal", "publication", "article", "essay", "news", "docs", "documentation", "guide"],
+      "userGoals": ["Read long-form content comfortably without visual fatigue", "Discover related stories, archives, or reference sections"],
+      "primaryActions": ["Read featured piece", "Browse topics or subscribe"],
+      "visualHierarchy": "Lead headline and deck, disciplined reading column (60-72ch), clear metadata (author/date/reading time), and calm image/caption rhythm.",
+      "pageStructure": ["Clean masthead with topic links and search", "Featured story lead", "Chronological or thematic index", "Long-form article template with pull quotes and footnotes", "Related reading & subscribe footer"],
+      "typographyAndCopy": "Expressive serif/grotesk pairing, comfortable line-height (1.55-1.75), well-proportioned headings, captions, and strong scannability.",
+      "photographyAndIllustration": "Purposeful editorial photography, archival imagery, or labeled conceptual artwork supporting the narrative.",
+      "colorAndSpacing": "High-contrast warm paper or dark charcoal reader ground, calm hairline dividers, minimal accent reserved for links and active topics.",
+      "motion": {
+        "defaultLevel": "subtle",
+        "scroll": "Optional hairline reading-progress bar; avoid animated paragraphs that interrupt reading.",
+        "text": "Instant, calm text rendering.",
+        "container": "Subtle underline or border transitions on story cards and archive links.",
+        "page": "Clean, quick route navigation."
+      },
+      "responsiveAndAccessibility": "Consistent readable font size on mobile, skip-to-content link, semantic heading outline, high contrast, and strong caption/alt pairing.",
+      "recommendedDiscoveryAspects": ["typography", "layout", "copy", "photography", "spacing", "color"],
+      "recommendedDiscoveryStyles": ["editorial", "minimal", "warm", "spacious"]
+    }
+  ],
+  "customFallback": {
+    "id": "custom",
+    "label": "Custom / Ambiguous Project Direction",
+    "userGoals": ["Clarify core visitor intent before locking visual tokens"],
+    "primaryActions": ["Confirm the single primary action visitors should take"],
+    "visualHierarchy": "Keep structure neutral and adaptable until audience, content, and primary action are clarified.",
+    "pageStructure": ["Simple header", "Clear purpose hero", "Primary content/offering section", "Supporting proof or details", "Actionable footer"],
+    "typographyAndCopy": "Readable system/neo-grotesk defaults with concise plain-language copy until brand voice is defined.",
+    "photographyAndIllustration": "Audit real supplied assets first; track missing visuals in ASSETS.json with ready-to-use prompts.",
+    "colorAndSpacing": "Balanced neutral surfaces with accessible >=4.5:1 contrast and generous breathing room.",
+    "motion": {
+      "defaultLevel": "subtle",
+      "scroll": "Restrained reveals only; do not add expressive motion until requested.",
+      "text": "Instant legible headings.",
+      "container": "Simple hover/focus feedback.",
+      "page": "Minimal cross-fade or instant swap."
+    },
+    "responsiveAndAccessibility": "Mobile-first single-column fallback, 44px touch targets, visible focus rings, and prefers-reduced-motion compliance.",
+    "recommendedDiscoveryAspects": ["layout", "typography", "color", "navigation"],
+    "recommendedDiscoveryStyles": ["clean", "minimal", "modern"],
+    "clarifyingQuestions": [
+      "Who is the primary audience and what is the single main action they should take?",
+      "Which existing brand colors, fonts, or real photos must be preserved?",
+      "What motion intensity fits best: none, subtle, standard, or expressive?",
+      "Do you have any reference URLs, screenshots, or short videos to guide specific aspects?"
+    ]
+  }
+}

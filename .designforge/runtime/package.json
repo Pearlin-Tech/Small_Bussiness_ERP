@@ -1,0 +1,43 @@
+{
+  "name": "@pearlin/designforge",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Local-first design and planning skill framework CLI for coding agents.",
+  "type": "module",
+  "bin": {
+    "designforge": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    ".agents/skills",
+    "data/design",
+    "tools/design_knowledge",
+    "scripts/install-skills.mjs",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "PRIVACY.md",
+    "!tools/design_knowledge/tests/**",
+    "!**/__pycache__/**",
+    "!**/*.pyc"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test dist-test/tests/*.test.js",
+    "test:python": "python3 -m unittest discover -s tests/python -v",
+    "test:all": "npm test && npm run test:python"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

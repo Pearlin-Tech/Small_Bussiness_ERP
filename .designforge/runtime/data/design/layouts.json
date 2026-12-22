@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "domain": "layouts",
+  "entries": [
+    {
+      "id": "layout-editorial-image-led",
+      "name": "Image-Led Editorial Narrative",
+      "tags": ["editorial", "hotel", "hospitality", "boutique", "storytelling", "warm", "spacious", "booking", "portfolio", "travel"],
+      "contexts": ["hospitality", "editorial", "brand-story", "portfolio"],
+      "densityFit": ["spacious", "standard"],
+      "structure": "Minimal sticky nav -> full-bleed or asymmetric hero with single booking/CTA -> alternating image-and-copy strips -> calm details/FAQ -> focused footer",
+      "reason": "Gives photography and concise story copy room to breathe while keeping the primary action unmistakable",
+      "constraints": ["Requires authentic high-resolution photography", "Reserve explicit aspect-ratio boxes to avoid layout shift", "Keep navigation to 4-5 concise links"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-dense-ops-dashboard",
+      "name": "Dense Sidebar + Workspace Grid",
+      "tags": ["dashboard", "saas", "analytics", "ops", "admin", "dense", "data", "table", "fintech", "internal-tool", "metrics"],
+      "contexts": ["dashboard", "analytics", "web-app", "fintech"],
+      "densityFit": ["dense", "standard"],
+      "structure": "Compact left nav (collapsible on mobile) -> thin top utility bar with filters -> 3-4 KPI summary strip -> primary chart/table split -> secondary detail drawer",
+      "reason": "Maximizes scannable information density while keeping navigation and filters pinned and predictable",
+      "constraints": ["Collapse sidebar to drawer or top bar under 768px", "Allow horizontal scrolling inside data tables, never on the page body", "Keep spacing on a tight 4/8px grid"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-spec-comparison-grid",
+      "name": "Structured Spec & Product Grid",
+      "tags": ["ecommerce", "coffee", "roaster", "spec", "catalog", "products", "pricing", "cards", "comparison", "developer"],
+      "contexts": ["ecommerce", "product-catalog", "pricing", "spec-sheet"],
+      "densityFit": ["standard", "dense"],
+      "structure": "Focused intro -> optional filter/category bar -> responsive CSS auto-fit product/spec grid -> clear primary action per item -> concise FAQ",
+      "reason": "Lets visitors compare attributes side-by-side (notes, specs, pricing) without bloated decorative wrappers",
+      "constraints": ["Align CTAs along a shared bottom baseline", "Avoid arbitrary 3-card filler rows when real item count differs"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-docs-reading-column",
+      "name": "Three-Column Documentation Shell",
+      "tags": ["docs", "documentation", "technical", "api", "developer", "guide", "reference", "reading", "minimal"],
+      "contexts": ["documentation", "developer-tool", "knowledge-base"],
+      "densityFit": ["standard", "dense"],
+      "structure": "Header search/nav -> section tree sidebar -> centered reading column (<=72ch) -> optional on-page heading index",
+      "reason": "Supports long-form reading and fast heading jumps without competing chrome",
+      "constraints": ["Collapse both sidebars cleanly on mobile", "Keep sticky heading index clear of viewport top header"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-portfolio-case-grid",
+      "name": "Quiet Header + Case Study Showcase",
+      "tags": ["portfolio", "agency", "studio", "creative", "showcase", "projects", "minimal", "spacious", "personal"],
+      "contexts": ["portfolio", "creative-studio", "personal-site"],
+      "densityFit": ["spacious", "standard"],
+      "structure": "Single-row header -> concise positioning hero (no fluff) -> varied-aspect project showcase -> brief bio/capabilities -> direct contact CTA",
+      "reason": "Directs immediate attention to real shipped work with minimal interface noise",
+      "constraints": ["Do not fabricate project metrics or testimonials", "Ensure every card links to meaningful detail or stays non-interactive"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-focused-landing-strip",
+      "name": "Focused Single-Action Landing",
+      "tags": ["landing", "product", "startup", "launch", "conversion", "simple", "saas", "booking", "local", "html"],
+      "contexts": ["landing-page", "product-launch", "local-business"],
+      "densityFit": ["standard", "spacious"],
+      "structure": "Clean header -> value proposition hero + single primary CTA -> 2-3 evidence/feature bands -> real proof or FAQ -> bottom CTA + compact footer",
+      "reason": "Keeps scope tight and guides first-time visitors linearly toward one clear action",
+      "constraints": ["Match visual sections to real available content", "Preserve readable contrast and >=44px tap targets on mobile"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-fullbleed-cinematic-editorial",
+      "name": "Full-Bleed Cinematic Editorial",
+      "tags": ["cinematic", "full-bleed", "fullscreen", "hospitality", "residential", "architecture", "hotel", "luxury", "editorial", "immersive", "atmospheric"],
+      "contexts": ["hospitality", "residential", "architecture", "brand-story"],
+      "densityFit": ["spacious"],
+      "structure": "Transparent minimal header over 100vh full-bleed photograph/scrim -> pinned/quiet lower display headline + scroll cue -> overlapping editorial manifesto band -> alternating full-bleed & asymmetric split plates -> hairline residence/suite index -> calm inquiry drawer",
+      "reason": "Evokes physical architectural presence through edge-to-edge imagery, scale contrast, and deliberate pacing rather than boxed card templates",
+      "constraints": ["Match image aspect ratio tightly to viewport crop (use dedicated mobile crop or focal object-position)", "Keep text scrim contrast >=4.5:1", "Never bury the primary reservation/inquiry action"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-circular-orbital-gallery",
+      "name": "Circular Orbital Project Browser",
+      "tags": ["circular", "orbital", "radial", "gallery", "portfolio", "creative", "interactive", "expressive", "showcase", "ring", "carousel", "developer"],
+      "contexts": ["portfolio", "creative-studio", "exhibition", "interactive-showcase"],
+      "densityFit": ["spacious"],
+      "structure": "Minimal corner-anchored chrome (name/location/status) -> full-viewport stage with interactive circular/arc gallery ring of project plates orbiting a central active title & index -> keyboard/wheel/button controls + expandable case-study panel -> clean vertical index fallback on mobile & reduced motion",
+      "reason": "Transforms project browsing into a memorable spatial instrument rather than a flat rectangular card grid",
+      "constraints": ["Always provide click buttons and ArrowLeft/ArrowRight keyboard navigation alongside wheel/drag", "Fallback to a crisp vertical scrollable stack on narrow mobile viewports and when prefers-reduced-motion is active", "Animate compositor-safe transform/opacity only"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-oversized-typographic-poster",
+      "name": "Oversized Typographic Poster",
+      "tags": ["oversized", "poster", "typography", "monumental", "swiss", "editorial", "portfolio", "agency", "bold", "minimal"],
+      "contexts": ["portfolio", "agency", "editorial", "brand-launch"],
+      "densityFit": ["spacious"],
+      "structure": "Single-row hairline header -> viewport-width display typography with deliberate line breaks and tight negative tracking -> asymmetric offset photography plate -> hairline numbered index list -> spacious contact band",
+      "reason": "Lets typography act as primary architecture with unmistakable identity and zero visual clutter",
+      "constraints": ["Test line wrapping carefully at 390px and 768px", "Keep supporting metadata crisp and <=14px", "Pair bold scale shifts with generous unbroken negative space"],
+      "provenance": "original-designforge-catalog"
+    },
+    {
+      "id": "layout-pinned-scroll-narrative",
+      "name": "Pinned Visual Scroll Narrative",
+      "tags": ["pinned", "sticky", "scroll", "narrative", "architecture", "residential", "hospitality", "editorial", "storytelling", "chapters"],
+      "contexts": ["hospitality", "residential", "architecture", "product-story"],
+      "densityFit": ["spacious", "standard"],
+      "structure": "Sticky full-height visual plate on one side paired with scrolling narrative chapters on the opposite side -> smooth chapter-synced image cross-fade -> unpinned wide showcase and inquiry footer",
+      "reason": "Connects rooms, materials, or product stages sequentially while preserving spatial grounding",
+      "constraints": ["Unpin gracefully to stacked image+copy pairs below 900px", "Keep all chapters visible at opacity 1 without JS", "Respect prefers-reduced-motion by disabling scroll-linked transitions"],
+      "provenance": "original-designforge-catalog"
+    }
+  ]
+}

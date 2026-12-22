@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "small_bussiness_erp",
+    "framework": "node",
+    "packageManager": "npm",
+    "summary": "Detected framework: node (low confidence); package manager: npm"
+  },
+  "mode": "phased",
+  "activePhase": null,
+  "phases": [],
+  "decisions": [],
+  "outstandingChecks": [],
+  "createdAt": "2026-12-22T12:59:04.670Z",
+  "updatedAt": "2026-12-22T12:59:04.670Z"
+}
