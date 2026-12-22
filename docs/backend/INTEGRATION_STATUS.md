@@ -1,42 +1,31 @@
-# Bizora ERP — Backend & PostgreSQL Integration Status
+# Bizora ERP — Full-Stack Integration Status (Phases 1–3 Complete)
 
-## 1. Where to Put Your Database Key (Safely)
-1. Copy `backend/.env.example` to a new file named **`backend/.env`**.
-2. Paste your PostgreSQL connection string into `DATABASE_URL`:
-   ```env
-   DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE_NAME?schema=public"
-   PORT=5001
-   ```
-3. **Do NOT paste your database password or key into chat**, and never commit `backend/.env` to Git (it is now explicitly ignored in `.gitignore`).
+## Architecture
+- **Frontend:** React 19 + Vite (`.js`/`.jsx` + existing `.tsx` dashboard modules) + Firebase Web SDK (`frontend/src/lib/firebase.js`).
+- **Backend:** Node.js + Express 5 + Firebase Admin SDK + Zod + Prisma 6 + PostgreSQL (`backend/`).
+- **Security:** `Authorization: Bearer <idToken>` verified on every request, `email_verified === true` required, `X-Business-Id` validated against PostgreSQL `BusinessMembership`, server-side RBAC, security headers, non-negative atomic stock transactions, and legacy password/token login routes disabled (`410`).
 
-## 2. Next Commands (Once Online / Outside Sandbox)
-Run inside `backend/`:
-```bash
-npm install prisma @prisma/client
-npx prisma generate
-npx prisma db push
-npm run dev
-```
-Then visit `http://localhost:5001/api/health` — it will report `database.configured: true`.
+## Environment Files (Both Ignored in `.gitignore`)
+- **`frontend/.env`:** `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
+- **`backend/.env`:** `DATABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, optional `PORT=5001`, `CORS_ORIGIN=http://localhost:5173`.
 
-## 3. Data Status by Screen
-| Screen / Module | Current Status | Notes |
+## Screen-by-Screen Status
+| Module | Data Source | Key Endpoints |
 | --- | --- | --- |
-| Public Homepage (`/`) | Complete (illustrative sample preview) | Preserves Obsidian + White editorial design |
-| Sign-In / Register / Reset (`/login`, `/register`, `/reset-*`) | Complete UI (demo auth) | Ready for auth provider + `/api/auth/*` |
-| Dashboard Analytics (`/app`) | Complete UI (demo computed metrics) | Computed consistently from active business |
-| Sales & Invoices | Complete UI (demo state) | Draft, Issue, Quick Pay, Print View |
-| Customers & Suppliers | Complete UI (demo state) | Credit meters & account dossier |
-| Products & Inventory | Complete UI (demo state) | Thumbnails, image upload, QR tags, stock adjust |
-| Purchases & Receiving | Complete UI (demo state) | Partial & full receiving progress |
-| Payments & Balances | Complete UI (demo state) | Confirmation modal reversal |
-| Expenses | Complete UI (demo state) | Category chart + Draft/Post |
-| Reports | Complete UI (demo state) | 6 report tabs + CSV export |
-| Settings & Team Members | Complete UI (demo state) | Business/tax/prefix, master data, role matrix, Invite & Suspend modal |
+| Public Homepage (`/`) | Illustrative preview | Static by design |
+| Sign-In / Register / Reset | Live Firebase Auth | Hosted reset email, verification gate |
+| Owner Onboarding / Suspended | Live PostgreSQL | `GET /api/me`, `POST /api/businesses/setup` |
+| Team Members | Live PostgreSQL | `GET /api/team`, `POST /api/team/invite`, `PATCH /api/team/:id` |
+| Dashboard Analytics | Live PostgreSQL (`15s` + focus refresh) | `GET /api/workspace` |
+| Customers & Suppliers | Live PostgreSQL | `POST`, `DELETE` (soft archive) |
+| Products & Inventory | Live PostgreSQL | `POST`, `PATCH`, `POST /:id/adjust`, `GET /inventory/movements` |
+| Purchases & Receiving | Live PostgreSQL (atomic) | `POST`, `POST /:id/receive` (double-receive safe) |
+| Sales & Invoices | Live PostgreSQL (atomic) | `POST`, `POST /:id/issue`, `POST /:id/pay`, `POST /:id/cancel` |
+| Payments & Expenses | Live PostgreSQL | `POST`, `POST /:id/reverse`, `POST /:id/post` |
+| Settings & Master Data | Live PostgreSQL (`OWNER` write) | `GET/PATCH /api/business/profile`, `POST/DELETE /api/master-data` |
 
-## 4. Pending External Services & Security Review
-- [ ] **PostgreSQL + Prisma Client:** Wire CRUD queries inside `backend/server.js` using `backend/prisma/schema.prisma` (all money stored in **paise** `Int`).
-- [ ] **Authentication Provider:** Password hashing, HTTP-only secure sessions, CSRF protection, and rate limiting.
-- [ ] **Tenant Isolation Review:** Have a qualified backend engineer review every route to guarantee `businessId` membership enforcement on every read/write query.
-- [ ] **Email Provider (e.g., Resend / Postmark):** Real invitation links & single-use expiring password reset tokens.
-- [ ] **Optional Google Sign-In:** OAuth client ID/secret and account-linking review.
+## Pre-Production Security Checklist
+- [ ] Rotate Firebase service account private key and PostgreSQL password before going live with real customer data.
+- [ ] Have a qualified backend engineer review authentication, RBAC, and tenant isolation before production launch.
+- [ ] Enable HTTPS, rate limiting, and automated PostgreSQL backups in production.
+- [ ] Restrict `CORS_ORIGIN` to your production domain.

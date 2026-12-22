@@ -3,6 +3,7 @@ import { DashIcon } from '../components/IconsDash';
 import { RiseHeading, SplitStatusBar, StockRing, ExpenseBars, SalesAreaChart } from '../components/MotionPrimitives';
 import { ScrollSection } from '../components/ScrollReveal';
 import { ProductThumb, QrCodeSvg } from '../components/ProductVisual';
+import { DangerZonePanel } from '../../pages/DangerZonePanel';
 import { ALL_MODULES, ROLE_LABEL, ROLE_MODULES } from '../data/demoData';
 import { downloadCSV, formatINR, formatShortDate, getInitials } from '../utils/format';
 import type {
@@ -28,6 +29,8 @@ interface Props {
   onReversePayment: (id: string) => void;
   onToggleMemberStatus: (id: string) => void;
   onUpdateBusiness: (patch: Partial<Business>) => void;
+  onAddMasterData?: (kind: 'CATEGORY' | 'UNIT', value: string) => void;
+  onDeleteMasterData?: (id: string) => void;
 }
 
 const badgeClass = (s: string) => {
@@ -58,6 +61,8 @@ export function ModulesView({
   onReversePayment,
   onToggleMemberStatus,
   onUpdateBusiness,
+  onAddMasterData,
+  onDeleteMasterData,
 }: Props) {
   const [statusFilter, setStatusFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -73,17 +78,19 @@ export function ModulesView({
 
   const [bizNameDraft, setBizNameDraft] = useState(dataset.business.name);
   const [bizCityDraft, setBizCityDraft] = useState(dataset.business.city);
+  const [bizGstinDraft, setBizGstinDraft] = useState(dataset.business.gstin || '');
   const [bizPrefixDraft, setBizPrefixDraft] = useState(dataset.business.invoicePrefix);
   const [bizTaxDraft, setBizTaxDraft] = useState(String(dataset.business.defaultTaxRate));
-  const [poPrefixDraft, setPoPrefixDraft] = useState('PO-26');
-  const [payTermsDraft, setPayTermsDraft] = useState('Net 15');
-  const [bizAddressDraft, setBizAddressDraft] = useState('GIDC Industrial Area, Phase 2');
-  const [bizPhoneDraft, setBizPhoneDraft] = useState('+91 79 4012 8800');
-  const [masterCats, setMasterCats] = useState<string[]>(['Cables', 'Switchgear', 'Lighting', 'Conduits', 'Safety', 'Power']);
-  const [masterUnits, setMasterUnits] = useState<string[]>(['Pcs', 'Unit', 'Coil', 'Box', 'Length', 'Kit', 'Pack']);
+  const [poPrefixDraft, setPoPrefixDraft] = useState(dataset.business.poPrefix || 'PO-26');
+  const [payTermsDraft, setPayTermsDraft] = useState(dataset.business.paymentTerms || 'Net 15');
+  const [bizAddressDraft, setBizAddressDraft] = useState(dataset.business.address || '');
+  const [bizPhoneDraft, setBizPhoneDraft] = useState(dataset.business.phone || '');
   const [newCat, setNewCat] = useState('');
   const [newUnit, setNewUnit] = useState('');
   const [bizSaved, setBizSaved] = useState(false);
+
+  const masterCats = (dataset.masterItems || []).filter((m) => m.kind === 'CATEGORY');
+  const masterUnits = (dataset.masterItems || []).filter((m) => m.kind === 'UNIT');
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
@@ -1217,7 +1224,12 @@ export function ModulesView({
                 onUpdateBusiness({
                   name: bizNameDraft,
                   city: bizCityDraft,
+                  address: bizAddressDraft,
+                  phone: bizPhoneDraft,
+                  gstin: bizGstinDraft,
                   invoicePrefix: bizPrefixDraft,
+                  poPrefix: poPrefixDraft,
+                  paymentTerms: payTermsDraft,
                   defaultTaxRate: Number(bizTaxDraft) || 18,
                 });
                 setBizSaved(true);
@@ -1228,9 +1240,9 @@ export function ModulesView({
               <div className="erp-form-grid">
                 <div className="erp-field"><label htmlFor="s-name">Business name</label><input id="s-name" className="erp-input" value={bizNameDraft} onChange={(e) => setBizNameDraft(e.target.value)} /></div>
                 <div className="erp-field"><label htmlFor="s-city">City</label><input id="s-city" className="erp-input" value={bizCityDraft} onChange={(e) => setBizCityDraft(e.target.value)} /></div>
-                <div className="erp-field erp-field--full"><label htmlFor="s-addr">Business address</label><input id="s-addr" className="erp-input" value={bizAddressDraft} onChange={(e) => setBizAddressDraft(e.target.value)} /></div>
-                <div className="erp-field"><label htmlFor="s-phone">Phone</label><input id="s-phone" className="erp-input" value={bizPhoneDraft} onChange={(e) => setBizPhoneDraft(e.target.value)} /></div>
-                <div className="erp-field"><label htmlFor="s-gst">GSTIN (demo)</label><input id="s-gst" className="erp-input" value={dataset.business.gstin} readOnly style={{ background: '#f8fafc' }} /></div>
+                <div className="erp-field erp-field--full"><label htmlFor="s-addr">Business address</label><input id="s-addr" className="erp-input" placeholder="Enter your business address" value={bizAddressDraft} onChange={(e) => setBizAddressDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-phone">Phone</label><input id="s-phone" className="erp-input" placeholder="+91 ..." value={bizPhoneDraft} onChange={(e) => setBizPhoneDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-gst">GSTIN</label><input id="s-gst" className="erp-input" placeholder="24ABCDE1234F1Z5" value={bizGstinDraft} onChange={(e) => setBizGstinDraft(e.target.value)} /></div>
                 <div className="erp-field"><label htmlFor="s-prefix">Invoice prefix</label><input id="s-prefix" className="erp-input" value={bizPrefixDraft} onChange={(e) => setBizPrefixDraft(e.target.value)} /></div>
                 <div className="erp-field"><label htmlFor="s-po">PO prefix</label><input id="s-po" className="erp-input" value={poPrefixDraft} onChange={(e) => setPoPrefixDraft(e.target.value)} /></div>
                 <div className="erp-field"><label htmlFor="s-tax">Default GST %</label><input id="s-tax" type="number" min="0" max="28" className="erp-input" value={bizTaxDraft} onChange={(e) => setBizTaxDraft(e.target.value)} /></div>
@@ -1243,13 +1255,13 @@ export function ModulesView({
           </section>
         </ScrollSection>
 
-        {/* 2. Configurable Master Data */}
+        {/* 2. Configurable Master Data (PostgreSQL backed) */}
         <ScrollSection delay={60}>
           <section className="erp-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="erp-card__head" style={{ marginBottom: 0 }}>
               <div>
                 <h2>Master data lists</h2>
-                <p>Reusable product categories and units of measure</p>
+                <p>Saved per business in PostgreSQL</p>
               </div>
             </div>
 
@@ -1257,11 +1269,12 @@ export function ModulesView({
               <strong style={{ display: 'block', fontSize: 12, color: '#475569', marginBottom: 8 }}>Product categories ({masterCats.length})</strong>
               <div className="erp-tag-list">
                 {masterCats.map((cat) => (
-                  <span key={cat} className="erp-tag-pill">
-                    {cat}
-                    <button type="button" aria-label={`Remove ${cat}`} onClick={() => setMasterCats((list) => list.filter((x) => x !== cat))}>×</button>
+                  <span key={cat.id} className="erp-tag-pill">
+                    {cat.value}
+                    <button type="button" aria-label={`Remove ${cat.value}`} onClick={() => onDeleteMasterData?.(cat.id)}>×</button>
                   </span>
                 ))}
+                {!masterCats.length && <span style={{ fontSize: 12, color: '#64748b' }}>No categories saved yet.</span>}
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <input className="erp-input" style={{ flex: 1, height: 34 }} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Add category..." />
@@ -1271,8 +1284,8 @@ export function ModulesView({
                   style={{ height: 34 }}
                   onClick={() => {
                     const v = newCat.trim();
-                    if (!v || masterCats.includes(v)) return;
-                    setMasterCats((list) => [...list, v]);
+                    if (!v) return;
+                    onAddMasterData?.('CATEGORY', v);
                     setNewCat('');
                   }}
                 >
@@ -1285,11 +1298,12 @@ export function ModulesView({
               <strong style={{ display: 'block', fontSize: 12, color: '#475569', marginBottom: 8 }}>Units of measure ({masterUnits.length})</strong>
               <div className="erp-tag-list">
                 {masterUnits.map((u) => (
-                  <span key={u} className="erp-tag-pill">
-                    {u}
-                    <button type="button" aria-label={`Remove ${u}`} onClick={() => setMasterUnits((list) => list.filter((x) => x !== u))}>×</button>
+                  <span key={u.id} className="erp-tag-pill">
+                    {u.value}
+                    <button type="button" aria-label={`Remove ${u.value}`} onClick={() => onDeleteMasterData?.(u.id)}>×</button>
                   </span>
                 ))}
+                {!masterUnits.length && <span style={{ fontSize: 12, color: '#64748b' }}>No units saved yet.</span>}
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <input className="erp-input" style={{ flex: 1, height: 34 }} value={newUnit} onChange={(e) => setNewUnit(e.target.value)} placeholder="Add unit..." />
@@ -1299,8 +1313,8 @@ export function ModulesView({
                   style={{ height: 34 }}
                   onClick={() => {
                     const v = newUnit.trim();
-                    if (!v || masterUnits.includes(v)) return;
-                    setMasterUnits((list) => [...list, v]);
+                    if (!v) return;
+                    onAddMasterData?.('UNIT', v);
                     setNewUnit('');
                   }}
                 >
@@ -1349,6 +1363,10 @@ export function ModulesView({
             </table>
           </div>
         </section>
+      </ScrollSection>
+      {/* 4. Danger Zone — Delete Organization or Account via 6-digit OTP */}
+      <ScrollSection delay={120}>
+        <DangerZonePanel businessName={dataset.business.name} role={role} />
       </ScrollSection>
     </div>
   );

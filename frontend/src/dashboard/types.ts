@@ -30,6 +30,10 @@ export interface Business {
   city: string;
   currency: 'INR';
   gstin: string;
+  address?: string;
+  phone?: string;
+  poPrefix?: string;
+  paymentTerms?: string;
   invoicePrefix: string;
   defaultTaxRate: number;
   industry: string;
@@ -170,6 +174,7 @@ export interface BusinessDataset {
   payments: Payment[];
   expenses: Expense[];
   team: TeamMember[];
+  masterItems?: { id: string; kind: string; value: string }[];
   alerts: ActivityAlert[];
 }
 

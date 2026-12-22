@@ -6,10 +6,14 @@ import { prisma } from './src/lib/prisma.js';
 import { firebaseAuth, isFirebaseAdminConfigured } from './src/lib/firebaseAdmin.js';
 import { requireFirebaseAuth } from './src/middleware/auth.js';
 import { requireActiveMembership, requireRole, ROLE_MODULES } from './src/middleware/rbac.js';
+import { erpRouter } from './src/routes/erpRoutes.js';
+import { buildInviteEmailHtml, sendMail } from './src/lib/mailer.js';
+import { createRateLimiter } from './src/middleware/rateLimit.js';
 
 const app = express();
+app.disable('x-powered-by');
 
-const allowedOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const allowedOrigin = process.env.CORS_ORIGIN || (process.env.VERCEL ? true : 'http://localhost:5173');
 app.use(
   cors({
     origin: allowedOrigin,
@@ -17,7 +21,24 @@ app.use(
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+
+// Security headers (no stack traces, clickjacking, or MIME sniffing)
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+// Rate limiting across all /api routes (120 req/min per IP)
+app.use('/api', createRateLimiter({ windowMs: 60_000, max: 120 }));
+// Tighter limit on sensitive OTP deletion routes (10 req / 15 min per IP)
+app.use('/api/danger', createRateLimiter({ windowMs: 15 * 60_000, max: 10, message: 'Too many verification attempts. Wait 15 minutes.' }));
 
 const PORT = Number(process.env.PORT) || 5001;
 const hasDatabaseUrl = Boolean(process.env.DATABASE_URL);
@@ -351,6 +372,28 @@ app.post(
         });
       });
 
+      // 3. Send branded invitation email with Firebase password setup link (if RESEND_API_KEY is set)
+      const roleLabels = { MANAGER: 'Manager', SALES: 'Sales Staff', PURCHASING: 'Purchasing Staff' };
+      let inviteMailSent = false;
+      if (shouldSendPasswordSetup) {
+        try {
+          const setupLink = await firebaseAuth.generatePasswordResetLink(email);
+          const sent = await sendMail({
+            to: email,
+            subject: `You're invited to ${req.auth.membership.business.name} on Bizora`,
+            html: buildInviteEmailHtml({
+              employeeName: name,
+              businessName: req.auth.membership.business.name,
+              roleLabel: roleLabels[role] || role,
+              setupLink,
+            }),
+          });
+          inviteMailSent = sent.sent;
+        } catch (mailErr) {
+          console.error('Branded invite email error:', mailErr.message);
+        }
+      }
+
       return res.status(201).json({
         member: {
           id: membership.id,
@@ -362,7 +405,8 @@ app.post(
           modules: membership.modules,
           lastActiveAt: membership.lastActiveAt,
         },
-        shouldSendPasswordSetup,
+        inviteMailSent,
+        shouldSendPasswordSetup: shouldSendPasswordSetup && !inviteMailSent,
       });
     } catch (err) {
       if (err.code === 'DUPLICATE_MEMBERSHIP') {
@@ -463,27 +507,24 @@ app.patch(
   }
 );
 
-// Phase 2 ERP module routes remain clearly marked as pending until Phase 1 approval.
-const pendingPhase2 = (feature) => (_req, res) => {
-  res.status(501).json({
-    error: 'PHASE_2_PENDING',
-    feature,
-    message: 'This ERP module endpoint will be wired in Phase 2 after Phase 1 verification.',
+// PHASE 2 & 3: Persistent, tenant-isolated, transactional ERP module routes
+app.use('/api', erpRouter);
+
+// Final error handler (hides internal stack traces from responses)
+app.use((err, _req, res, _next) => {
+  console.error('Unhandled API error:', err?.message || err);
+  res.status(err?.status || 500).json({
+    error: 'INTERNAL_ERROR',
+    message: 'An unexpected server error occurred.',
   });
-};
-
-app.all('/api/customers', requireFirebaseAuth, requireActiveMembership, pendingPhase2('customers'));
-app.all('/api/suppliers', requireFirebaseAuth, requireActiveMembership, pendingPhase2('suppliers'));
-app.all('/api/products', requireFirebaseAuth, requireActiveMembership, pendingPhase2('products'));
-app.all('/api/inventory', requireFirebaseAuth, requireActiveMembership, pendingPhase2('inventory'));
-app.all('/api/purchases', requireFirebaseAuth, requireActiveMembership, pendingPhase2('purchases'));
-app.all('/api/invoices', requireFirebaseAuth, requireActiveMembership, pendingPhase2('invoices'));
-app.all('/api/payments', requireFirebaseAuth, requireActiveMembership, pendingPhase2('payments'));
-app.all('/api/expenses', requireFirebaseAuth, requireActiveMembership, pendingPhase2('expenses'));
-app.all('/api/reports', requireFirebaseAuth, requireActiveMembership, pendingPhase2('reports'));
-
-app.listen(PORT, () => {
-  console.log(`Bizora API listening on http://localhost:${PORT}`);
-  console.log(`DATABASE_URL configured: ${hasDatabaseUrl ? 'YES' : 'NO'}`);
-  console.log(`Firebase Admin configured: ${isFirebaseAdminConfigured ? 'YES' : 'NO'}`);
 });
+
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Bizora API listening on http://localhost:${PORT}`);
+    console.log(`DATABASE_URL configured: ${hasDatabaseUrl ? 'YES' : 'NO'}`);
+    console.log(`Firebase Admin configured: ${isFirebaseAdminConfigured ? 'YES' : 'NO'}`);
+  });
+}
+
+export default app;

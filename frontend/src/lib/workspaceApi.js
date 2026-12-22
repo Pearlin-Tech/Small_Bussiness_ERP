@@ -1,0 +1,26 @@
+import { apiFetch } from './api';
+
+export const workspaceApi = {
+  load: () => apiFetch('/api/workspace'),
+  createCustomer: (body) => apiFetch('/api/customers', { method: 'POST', body }),
+  archiveCustomer: (id) => apiFetch(`/api/customers/${id}`, { method: 'DELETE' }),
+  createSupplier: (body) => apiFetch('/api/suppliers', { method: 'POST', body }),
+  archiveSupplier: (id) => apiFetch(`/api/suppliers/${id}`, { method: 'DELETE' }),
+  createProduct: (body) => apiFetch('/api/products', { method: 'POST', body }),
+  updateProduct: (id, body) => apiFetch(`/api/products/${id}`, { method: 'PATCH', body }),
+  adjustStock: (id, delta, reason) => apiFetch(`/api/products/${id}/adjust`, { method: 'POST', body: { delta, reason } }),
+  loadMovements: () => apiFetch('/api/inventory/movements'),
+  createPurchase: (body) => apiFetch('/api/purchases', { method: 'POST', body }),
+  receivePurchase: (id, mode) => apiFetch(`/api/purchases/${id}/receive`, { method: 'POST', body: { mode } }),
+  createInvoice: (body) => apiFetch('/api/invoices', { method: 'POST', body }),
+  issueInvoice: (id) => apiFetch(`/api/invoices/${id}/issue`, { method: 'POST' }),
+  payInvoice: (id) => apiFetch(`/api/invoices/${id}/pay`, { method: 'POST' }),
+  cancelInvoice: (id) => apiFetch(`/api/invoices/${id}/cancel`, { method: 'POST' }),
+  createPayment: (body) => apiFetch('/api/payments', { method: 'POST', body }),
+  reversePayment: (id) => apiFetch(`/api/payments/${id}/reverse`, { method: 'POST' }),
+  createExpense: (body) => apiFetch('/api/expenses', { method: 'POST', body }),
+  postExpense: (id) => apiFetch(`/api/expenses/${id}/post`, { method: 'POST' }),
+  addMasterData: (kind, value) => apiFetch('/api/master-data', { method: 'POST', body: { kind, value } }),
+  deleteMasterData: (id) => apiFetch(`/api/master-data/${id}`, { method: 'DELETE' }),
+  updateBusiness: (body) => apiFetch('/api/business/profile', { method: 'PATCH', body }),
+};

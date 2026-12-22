@@ -7,6 +7,7 @@ import { DashboardOverview } from './DashboardOverview';
 import { ModulesView } from './ModulesView';
 import { LiveTeamPanel } from '../../pages/LiveTeamPanel';
 import { useAuth } from '../../context/AuthContext';
+import { workspaceApi } from '../../lib/workspaceApi';
 import { ALL_MODULES, INITIAL_DATASETS, ROLE_LABEL, ROLE_MODULES } from '../data/demoData';
 import { getInitials } from '../utils/format';
 import type {
@@ -70,29 +71,87 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [actionModal, setActionModal] = useState<QuickActionKind>(null);
+  const [liveDataset, setLiveDataset] = useState<BusinessDataset | null>(null);
+  const [apiError, setApiError] = useState<string>('');
+  const [apiNotice, setApiNotice] = useState<string>('');
 
+  const isLive = Boolean(authProfile);
   const demoKey: BusinessId = session.businessId === 'mehta' ? 'mehta' : 'aarav';
-  const dataset = useMemo(() => {
-    const base = datasets[demoKey];
-    if (!authProfile?.activeMembership?.business) return base;
-    return {
-      ...base,
+  const emptyLiveDataset: BusinessDataset = useMemo(
+    () => ({
       business: {
-        ...base.business,
-        name: authProfile.activeMembership.business.name,
-        city: authProfile.activeMembership.business.city || base.business.city,
+        id: (authProfile?.activeMembership?.businessId || 'aarav') as BusinessId,
+        name: authProfile?.activeMembership?.business?.name || 'My Business',
+        city: authProfile?.activeMembership?.business?.city || '',
+        currency: 'INR',
+        gstin: '',
+        invoicePrefix: 'INV-26',
+        defaultTaxRate: 18,
+        industry: 'Business Operations',
       },
-    };
-  }, [datasets, demoKey, authProfile]);
+      customers: [],
+      suppliers: [],
+      products: [],
+      invoices: [],
+      purchases: [],
+      payments: [],
+      expenses: [],
+      team: [],
+      alerts: [],
+    }),
+    [authProfile]
+  );
+
+  const dataset = isLive ? liveDataset || emptyLiveDataset : datasets[demoKey];
   const allowedModules = ROLE_MODULES[session.role];
   const unreadAlerts = dataset.alerts.filter((a) => a.unread).length;
   const lowStockBadge = dataset.products.filter((p) => p.stock <= p.threshold).length;
 
+  const refreshLive = React.useCallback(async (silent = false) => {
+    if (!isLive) return;
+    if (!silent) setLoading(true);
+    try {
+      const data = await workspaceApi.load();
+      setLiveDataset(data);
+      setApiError('');
+    } catch (err: any) {
+      setApiError(err?.message || 'Could not load workspace data from server.');
+    } finally {
+      setLoading(false);
+    }
+  }, [isLive]);
+
   useEffect(() => {
     document.title = `${dataset.business.name} — Bizora`;
-    const timer = window.setTimeout(() => setLoading(false), 240);
-    return () => window.clearTimeout(timer);
-  }, [session.businessId, dataset.business.name]);
+  }, [dataset.business.name]);
+
+  useEffect(() => {
+    if (!isLive) {
+      const timer = window.setTimeout(() => setLoading(false), 240);
+      return () => window.clearTimeout(timer);
+    }
+    refreshLive(false);
+    const onFocus = () => refreshLive(true);
+    const interval = window.setInterval(() => refreshLive(true), 15000);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(interval);
+    };
+  }, [isLive, session.businessId, refreshLive]);
+
+  const runLiveAction = async (fn: () => Promise<unknown>, successMsg: string) => {
+    setApiError('');
+    setApiNotice('');
+    try {
+      await fn();
+      await refreshLive(true);
+      setApiNotice(successMsg);
+      window.setTimeout(() => setApiNotice(''), 2500);
+    } catch (err: any) {
+      setApiError(err?.message || 'Action failed on server.');
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -200,7 +259,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
         </nav>
 
         <div className="erp-sidebar__foot">
-          <span className="erp-demo-chip">Demo Data · {ROLE_LABEL[session.role]}</span>
+          <span className="erp-demo-chip">{isLive ? 'Live PostgreSQL' : 'Demo Data'} · {ROLE_LABEL[session.role]}</span>
         </div>
       </aside>
 
@@ -382,6 +441,16 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
         </header>
 
         <main className="erp-content" key={`${session.businessId}-${activeModule}`}>
+          {apiNotice && (
+            <div className="erp-card" role="status" style={{ background: '#f0fdfa', borderColor: '#99f6e4', fontSize: 13, color: '#0f766e', padding: '10px 14px' }}>
+              {apiNotice}
+            </div>
+          )}
+          {apiError && (
+            <div className="erp-card" role="alert" style={{ background: '#fef2f2', borderColor: '#fecaca', fontSize: 13, color: '#b91c1c', padding: '10px 14px' }}>
+              {apiError}
+            </div>
+          )}
           {activeModule === 'team' && authProfile ? (
             <LiveTeamPanel
               currentUserId={authProfile.user.id}
@@ -397,33 +466,19 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
               onNavigateModule={handleSelectModule}
               onOpenAction={(k) => setActionModal(k)}
               onResetFilters={() => setDateRange('month')}
-              onQuickPayInvoice={(id) =>
-                mutate((ds) => {
+              onQuickPayInvoice={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.payInvoice(id), 'Payment recorded.');
+                return mutate((ds) => {
                   const target = ds.invoices.find((i) => i.id === id);
                   if (!target) return ds;
                   const remaining = Math.max(0, target.total - target.paidAmount);
                   return {
                     ...ds,
-                    invoices: ds.invoices.map((i) =>
-                      i.id === id ? { ...i, paidAmount: i.total, status: 'Paid' } : i
-                    ),
-                    payments: [
-                      {
-                        id: `pay-${Date.now()}`,
-                        ref: `RCPT-${420 + ds.payments.length}`,
-                        date: '2026-12-22',
-                        partyName: target.customerName,
-                        type: 'Incoming',
-                        method: 'Bank Transfer',
-                        amount: remaining,
-                        allocation: target.number,
-                        status: 'Completed',
-                      },
-                      ...ds.payments,
-                    ],
+                    invoices: ds.invoices.map((i) => (i.id === id ? { ...i, paidAmount: i.total, status: 'Paid' } : i)),
+                    payments: [{ id: `pay-${Date.now()}`, ref: `RCPT-${420 + ds.payments.length}`, date: '2026-12-22', partyName: target.customerName, type: 'Incoming', method: 'Bank Transfer', amount: remaining, allocation: target.number, status: 'Completed' }, ...ds.payments],
                   };
-                })
-              }
+                });
+              }}
             />
           ) : (
             <ModulesView
@@ -432,82 +487,52 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
               role={session.role}
               globalSearch={search}
               onOpenAction={(k) => setActionModal(k)}
-              onIssueInvoice={(id) =>
-                mutate((ds) => ({
-                  ...ds,
-                  invoices: ds.invoices.map((i) => (i.id === id ? { ...i, status: 'Unpaid' } : i)),
-                }))
-              }
-              onReceivePurchase={(id, mode) =>
-                mutate((ds) => ({
-                  ...ds,
-                  purchases: ds.purchases.map((p) =>
-                    p.id !== id
-                      ? p
-                      : mode === 'full'
-                        ? { ...p, receivedQty: p.orderedQty, status: 'Received' }
-                        : { ...p, receivedQty: Math.min(p.orderedQty, Math.ceil(p.orderedQty / 2)), status: 'Partial' }
-                  ),
-                }))
-              }
-              onPostExpense={(id) =>
-                mutate((ds) => ({
-                  ...ds,
-                  expenses: ds.expenses.map((e) => (e.id === id ? { ...e, status: 'Posted' } : e)),
-                }))
-              }
-              onReversePayment={(id) =>
-                mutate((ds) => ({
-                  ...ds,
-                  payments: ds.payments.map((p) => (p.id === id ? { ...p, status: 'Reversed' } : p)),
-                }))
-              }
+              onIssueInvoice={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.issueInvoice(id), 'Invoice issued and stock updated.');
+                return mutate((ds) => ({ ...ds, invoices: ds.invoices.map((i) => (i.id === id ? { ...i, status: 'Unpaid' } : i)) }));
+              }}
+              onReceivePurchase={(id, mode) => {
+                if (isLive) return runLiveAction(() => workspaceApi.receivePurchase(id, mode), `Purchase ${mode === 'full' ? 'fully' : 'partially'} received.`);
+                return mutate((ds) => ({ ...ds, purchases: ds.purchases.map((p) => p.id !== id ? p : mode === 'full' ? { ...p, receivedQty: p.orderedQty, status: 'Received' } : { ...p, receivedQty: Math.min(p.orderedQty, Math.ceil(p.orderedQty / 2)), status: 'Partial' }) }));
+              }}
+              onPostExpense={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.postExpense(id), 'Expense posted.');
+                return mutate((ds) => ({ ...ds, expenses: ds.expenses.map((e) => (e.id === id ? { ...e, status: 'Posted' } : e)) }));
+              }}
+              onReversePayment={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.reversePayment(id), 'Payment reversed.');
+                return mutate((ds) => ({ ...ds, payments: ds.payments.map((p) => (p.id === id ? { ...p, status: 'Reversed' } : p)) }));
+              }}
               onToggleMemberStatus={(id) =>
-                mutate((ds) => ({
-                  ...ds,
-                  team: ds.team.map((m) =>
-                    m.id === id ? { ...m, status: m.status === 'Suspended' ? 'Active' : 'Suspended' } : m
-                  ),
-                }))
+                mutate((ds) => ({ ...ds, team: ds.team.map((m) => (m.id === id ? { ...m, status: m.status === 'Suspended' ? 'Active' : 'Suspended' } : m)) }))
               }
-              onQuickPayInvoice={(id) =>
-                mutate((ds) => {
+              onQuickPayInvoice={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.payInvoice(id), 'Invoice marked paid.');
+                return mutate((ds) => {
                   const target = ds.invoices.find((i) => i.id === id);
                   if (!target) return ds;
                   const remaining = Math.max(0, target.total - target.paidAmount);
                   return {
                     ...ds,
-                    invoices: ds.invoices.map((i) =>
-                      i.id === id ? { ...i, paidAmount: i.total, status: 'Paid' } : i
-                    ),
-                    payments: [
-                      {
-                        id: `pay-${Date.now()}`,
-                        ref: `RCPT-${420 + ds.payments.length}`,
-                        date: '2026-12-22',
-                        partyName: target.customerName,
-                        type: 'Incoming',
-                        method: 'Bank Transfer',
-                        amount: remaining,
-                        allocation: target.number,
-                        status: 'Completed',
-                      },
-                      ...ds.payments,
-                    ],
+                    invoices: ds.invoices.map((i) => (i.id === id ? { ...i, paidAmount: i.total, status: 'Paid' } : i)),
+                    payments: [{ id: `pay-${Date.now()}`, ref: `RCPT-${420 + ds.payments.length}`, date: '2026-12-22', partyName: target.customerName, type: 'Incoming', method: 'Bank Transfer', amount: remaining, allocation: target.number, status: 'Completed' }, ...ds.payments],
                   };
-                })
-              }
-              onAdjustStock={(id, delta) =>
-                mutate((ds) => ({
-                  ...ds,
-                  products: ds.products.map((p) =>
-                    p.id === id ? { ...p, stock: Math.max(0, p.stock + delta) } : p
-                  ),
-                }))
-              }
-              onUpdateBusiness={(patch: Partial<Business>) =>
-                mutate((ds) => ({ ...ds, business: { ...ds.business, ...patch } }))
-              }
+                });
+              }}
+              onAdjustStock={(id, delta) => {
+                if (isLive) return runLiveAction(() => workspaceApi.adjustStock(id, delta, 'Quick stock adjustment'), 'Stock updated.');
+                return mutate((ds) => ({ ...ds, products: ds.products.map((p) => (p.id === id ? { ...p, stock: Math.max(0, p.stock + delta) } : p)) }));
+              }}
+              onUpdateBusiness={(patch: Partial<Business>) => {
+                if (isLive) return runLiveAction(() => workspaceApi.updateBusiness(patch), 'Business settings saved to PostgreSQL.');
+                return mutate((ds) => ({ ...ds, business: { ...ds.business, ...patch } }));
+              }}
+              onAddMasterData={(kind, value) => {
+                if (isLive) return runLiveAction(() => workspaceApi.addMasterData(kind, value), `${kind === 'CATEGORY' ? 'Category' : 'Unit'} saved to PostgreSQL.`);
+              }}
+              onDeleteMasterData={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.deleteMasterData(id), 'Item removed from PostgreSQL.');
+              }}
             />
           )}
         </main>
@@ -520,12 +545,36 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
         kind={actionModal}
         dataset={dataset}
         onClose={() => setActionModal(null)}
-        onAddInvoice={(inv) => mutate((ds) => ({ ...ds, invoices: [inv, ...ds.invoices] }))}
-        onAddCustomer={(c) => mutate((ds) => ({ ...ds, customers: [c, ...ds.customers] }))}
-        onAddProduct={(p) => mutate((ds) => ({ ...ds, products: [p, ...ds.products] }))}
-        onAddPurchase={(po) => mutate((ds) => ({ ...ds, purchases: [po, ...ds.purchases] }))}
-        onAddPayment={(pay) => mutate((ds) => ({ ...ds, payments: [pay, ...ds.payments] }))}
-        onAddExpense={(exp) => mutate((ds) => ({ ...ds, expenses: [exp, ...ds.expenses] }))}
+        onAddInvoice={(inv) => {
+          if (isLive) {
+            const it = inv.items[0];
+            return runLiveAction(
+              () => workspaceApi.createInvoice({ customerId: inv.customerId, productId: it.productId, qty: it.qty, status: inv.status === 'Paid' ? 'Paid' : inv.status === 'Draft' ? 'Draft' : 'Unpaid' }),
+              'Invoice saved to PostgreSQL.'
+            );
+          }
+          return mutate((ds) => ({ ...ds, invoices: [inv, ...ds.invoices] }));
+        }}
+        onAddCustomer={(c) => {
+          if (isLive) return runLiveAction(() => workspaceApi.createCustomer({ name: c.name, contact: c.contact, phone: c.phone, email: c.email, city: c.city, creditLimit: c.creditLimit }), 'Customer saved to PostgreSQL.');
+          return mutate((ds) => ({ ...ds, customers: [c, ...ds.customers] }));
+        }}
+        onAddProduct={(p) => {
+          if (isLive) return runLiveAction(() => workspaceApi.createProduct({ sku: p.sku, name: p.name, category: p.category, unit: p.unit, unitPrice: p.unitPrice, costPrice: p.costPrice, taxRate: p.taxRate, stock: p.stock, threshold: p.threshold, imageUrl: p.imageUrl, qrCode: p.qrCode }), 'Product saved to PostgreSQL.');
+          return mutate((ds) => ({ ...ds, products: [p, ...ds.products] }));
+        }}
+        onAddPurchase={(po) => {
+          if (isLive) return runLiveAction(() => workspaceApi.createPurchase({ supplierId: po.supplierId, orderedQty: po.orderedQty, total: po.total, summary: po.summary }), 'Purchase order saved to PostgreSQL.');
+          return mutate((ds) => ({ ...ds, purchases: [po, ...ds.purchases] }));
+        }}
+        onAddPayment={(pay) => {
+          if (isLive) return runLiveAction(() => workspaceApi.createPayment({ partyName: pay.partyName, type: pay.type, method: pay.method, amount: pay.amount, allocation: pay.allocation }), 'Payment saved to PostgreSQL.');
+          return mutate((ds) => ({ ...ds, payments: [pay, ...ds.payments] }));
+        }}
+        onAddExpense={(exp) => {
+          if (isLive) return runLiveAction(() => workspaceApi.createExpense({ category: exp.category, vendor: exp.vendor, note: exp.note, amount: exp.amount, status: exp.status }), 'Expense saved to PostgreSQL.');
+          return mutate((ds) => ({ ...ds, expenses: [exp, ...ds.expenses] }));
+        }}
         onAddTeamMember={(m) => mutate((ds) => ({ ...ds, team: [...ds.team, m] }))}
       />
     </div>
