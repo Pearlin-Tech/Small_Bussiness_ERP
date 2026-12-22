@@ -1,0 +1,368 @@
+// Bizora Small Business ERP — Multi-Business PostgreSQL Schema (Prisma)
+// Money fields are stored in PAISE (integer, 100 paise = ₹1) to avoid float rounding errors.
+// Every operational model carries `businessId` for strict tenant isolation.
+// Have a qualified backend engineer review auth & tenant isolation before production use.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  SALES
+  PURCHASING
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  UNPAID
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum PurchaseStatus {
+  DRAFT
+  ORDERED
+  PARTIAL
+  RECEIVED
+  CANCELLED
+}
+
+enum PaymentType {
+  INCOMING
+  OUTGOING
+}
+
+enum PaymentMethod {
+  UPI
+  BANK_TRANSFER
+  CASH
+  CARD
+}
+
+enum PaymentStatus {
+  COMPLETED
+  REVERSED
+}
+
+enum ExpenseStatus {
+  DRAFT
+  POSTED
+}
+
+model User {
+  id           String               @id @default(cuid())
+  email        String               @unique
+  name         String
+  passwordHash String?              // Managed by approved auth solution
+  googleSub    String?              @unique // Optional future Google sign-in
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  memberships  BusinessMembership[]
+  resetTokens  PasswordResetToken[]
+}
+
+model Business {
+  id             String               @id @default(cuid())
+  name           String
+  city           String               @default("Ahmedabad")
+  address        String?
+  phone          String?
+  gstin          String?
+  currency       String               @default("INR")
+  timezone       String               @default("Asia/Kolkata")
+  invoicePrefix  String               @default("INV-26")
+  poPrefix       String               @default("PO-26")
+  defaultTaxRate Int                  @default(18)
+  paymentTerms   String               @default("Net 15")
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  memberships    BusinessMembership[]
+  customers      Customer[]
+  suppliers      Supplier[]
+  products       Product[]
+  movements      InventoryMovement[]
+  purchases      PurchaseOrder[]
+  invoices       Invoice[]
+  payments       Payment[]
+  allocations    PaymentAllocation[]
+  expenses       Expense[]
+  masterItems    MasterDataItem[]
+}
+
+model BusinessMembership {
+  id           String           @id @default(cuid())
+  userId       String
+  businessId   String
+  role         Role             @default(SALES)
+  status       MembershipStatus @default(INVITED)
+  modules      String[]         @default([])
+  inviteToken  String?          @unique
+  lastActiveAt DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business     Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, businessId])
+  @@index([businessId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Customer {
+  id             String    @id @default(cuid())
+  businessId     String
+  name           String
+  contact        String
+  phone          String?
+  email          String?
+  city           String?
+  creditLimitP   Int       @default(0) // paise
+  openingBalP    Int       @default(0) // paise
+  archived       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  business       Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invoices       Invoice[]
+
+  @@index([businessId])
+}
+
+model Supplier {
+  id           String          @id @default(cuid())
+  businessId   String
+  name         String
+  contact      String
+  phone        String?
+  email        String?
+  city         String?
+  paymentTerms String          @default("Net 30")
+  openingBalP  Int             @default(0) // paise
+  archived     Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  business     Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  purchases    PurchaseOrder[]
+
+  @@index([businessId])
+}
+
+model Product {
+  id          String              @id @default(cuid())
+  businessId  String
+  sku         String
+  name        String
+  category    String
+  unit        String              @default("Pcs")
+  unitPriceP  Int                 // paise
+  costPriceP  Int                 // paise
+  taxRate     Int                 @default(18)
+  stock       Int                 @default(0)
+  threshold   Int                 @default(10)
+  imageUrl    String?
+  qrCode      String?
+  active      Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  business    Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  movements   InventoryMovement[]
+  invItems    InvoiceItem[]
+  poItems     PurchaseOrderItem[]
+
+  @@unique([businessId, sku])
+  @@index([businessId])
+}
+
+model InventoryMovement {
+  id         String   @id @default(cuid())
+  businessId String
+  productId  String
+  delta      Int
+  reason     String
+  refType    String?  // INVOICE | PURCHASE | ADJUSTMENT
+  refId      String?
+  createdAt  DateTime @default(now())
+
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, productId])
+}
+
+model PurchaseOrder {
+  id           String              @id @default(cuid())
+  businessId   String
+  number       String
+  supplierId   String
+  date         DateTime            @default(now())
+  totalP       Int                 // paise
+  paidAmountP  Int                 @default(0) // paise
+  status       PurchaseStatus      @default(ORDERED)
+  summary      String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  business     Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  supplier     Supplier            @relation(fields: [supplierId], references: [id])
+  items        PurchaseOrderItem[]
+  allocations  PaymentAllocation[]
+
+  @@unique([businessId, number])
+  @@index([businessId])
+}
+
+model PurchaseOrderItem {
+  id          String        @id @default(cuid())
+  purchaseId  String
+  productId   String
+  orderedQty  Int
+  receivedQty Int           @default(0)
+  unitCostP   Int           // paise
+  taxRate     Int           @default(18)
+
+  purchase    PurchaseOrder @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product     Product       @relation(fields: [productId], references: [id])
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  businessId  String
+  number      String
+  customerId  String
+  date        DateTime      @default(now())
+  dueDate     DateTime
+  subtotalP   Int           // paise
+  discountP   Int           @default(0) // paise
+  taxP        Int           // paise
+  totalP      Int           // paise
+  paidAmountP Int           @default(0) // paise
+  status      InvoiceStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer    Customer      @relation(fields: [customerId], references: [id])
+  items       InvoiceItem[]
+  allocations PaymentAllocation[]
+
+  @@unique([businessId, number])
+  @@index([businessId])
+}
+
+model InvoiceItem {
+  id         String  @id @default(cuid())
+  invoiceId  String
+  productId  String
+  name       String
+  qty        Int
+  unitPriceP Int     // paise
+  taxRate    Int     @default(18)
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product    Product @relation(fields: [productId], references: [id])
+}
+
+model Payment {
+  id         String        @id @default(cuid())
+  businessId String
+  ref        String
+  date       DateTime      @default(now())
+  partyName  String
+  type       PaymentType
+  method     PaymentMethod
+  amountP    Int           // paise
+  allocation String? // Legacy display note
+  status     PaymentStatus @default(COMPLETED)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  business   Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  allocations PaymentAllocation[]
+
+  @@unique([businessId, ref])
+  @@index([businessId])
+}
+
+model Expense {
+  id         String        @id @default(cuid())
+  businessId String
+  number     String
+  date       DateTime      @default(now())
+  category   String
+  vendor     String
+  note       String?
+  amountP    Int           // paise
+  status     ExpenseStatus @default(DRAFT)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  business   Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, number])
+  @@index([businessId])
+}
+
+model MasterDataItem {
+  id         String   @id @default(cuid())
+  businessId String
+  kind       String   // CATEGORY | UNIT | PAYMENT_METHOD
+  value      String
+  createdAt  DateTime @default(now())
+
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, kind, value])
+  @@index([businessId])
+}
+
+// A payment may be allocated across several invoices or purchases.
+// Exactly one document reference is expected for each allocation.
+model PaymentAllocation {
+  id         String   @id @default(cuid())
+  businessId String
+  paymentId  String
+  invoiceId  String?
+  purchaseId String?
+  amountP    Int      // paise
+  createdAt  DateTime @default(now())
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  payment  Payment        @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoice  Invoice?       @relation(fields: [invoiceId], references: [id])
+  purchase PurchaseOrder? @relation(fields: [purchaseId], references: [id])
+
+  @@index([businessId])
+  @@index([paymentId])
+  @@index([invoiceId])
+  @@index([purchaseId])
+}

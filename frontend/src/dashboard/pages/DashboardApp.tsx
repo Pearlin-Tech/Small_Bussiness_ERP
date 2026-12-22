@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BrandMark } from '../../components/Icons';
+import GlideSelect from '../../components/GlideSelect';
 import { DashIcon, ModuleIcon } from '../components/IconsDash';
 import { ActionModals } from '../components/ActionModals';
 import { DashboardOverview } from './DashboardOverview';
@@ -190,16 +191,18 @@ export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Prop
             </div>
             {/* Business selector shown ONLY when user belongs to multiple businesses */}
             {session.businessIds.length > 1 && (
-              <select
-                aria-label="Switch business workspace"
-                className="erp-select"
+              <GlideSelect
+                ariaLabel="Switch business workspace"
                 value={session.businessId}
-                onChange={(e) => switchBusiness(e.target.value as BusinessId)}
-              >
-                {session.businessIds.map((id) => (
-                  <option key={id} value={id}>{datasets[id].business.name}</option>
-                ))}
-              </select>
+                options={session.businessIds.map((id) => ({
+                  value: id,
+                  label: datasets[id].business.name,
+                  tag: datasets[id].business.city,
+                }))}
+                onChange={(val: string) => switchBusiness(val as BusinessId)}
+                menuWidth={210}
+                size="md"
+              />
             )}
           </div>
 
@@ -215,18 +218,21 @@ export function DashboardApp({ initialSession, onNavigate, aiSlot = null }: Prop
               />
             </div>
 
-            <select
-              aria-label="Date range"
-              className="erp-select"
+            <GlideSelect
+              ariaLabel="Date range"
               value={dateRange}
-              onChange={(e) => setDateRange(e.target.value as DateRangeKey)}
-            >
-              <option value="today">Today</option>
-              <option value="week">Last 7 days</option>
-              <option value="month">This month</option>
-              <option value="quarter">This quarter</option>
-              <option value="custom">Custom</option>
-            </select>
+              options={[
+                { value: 'today', label: 'Today', tag: '1d' },
+                { value: 'week', label: 'Last 7 days', tag: '7d' },
+                { value: 'month', label: 'This month', tag: 'MTD' },
+                { value: 'quarter', label: 'This quarter', tag: 'QTD' },
+                { value: 'custom', label: 'Custom', tag: 'Range' },
+              ]}
+              onChange={(val: string) => setDateRange(val as DateRangeKey)}
+              menuWidth={184}
+              align="right"
+              size="md"
+            />
 
             {dateRange === 'custom' && (
               <input

@@ -1233,7 +1233,7 @@
 
 /* Crisp animated tab/page entrance */
 .erp-page-enter {
-  animation: erp-page-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: erp-page-in 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .erp-rise-text {
@@ -2137,4 +2137,195 @@
 
 .erp-seg-btn:active {
   transform: scale(0.97);
+}
+
+/* ====== Interactive Scrubbable Activity Ribbon ====== */
+.erp-ribbon {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
+  border: 1px solid #dce4ee;
+  border-radius: 16px;
+  padding: 13px 16px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 14px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: erp-rise 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.erp-ribbon__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.erp-ribbon__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.erp-ribbon__title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--e-ink);
+}
+
+.erp-ribbon__sub {
+  font-size: 11.5px;
+  color: var(--e-muted);
+}
+
+.erp-ribbon__readout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.erp-ribbon__date {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--e-muted);
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.erp-ribbon__val {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--e-ink);
+  letter-spacing: -0.02em;
+}
+
+.erp-ribbon__stage {
+  width: 100%;
+  cursor: ew-resize;
+  border-radius: 10px;
+  outline: none;
+  touch-action: none;
+  transition: background 150ms ease;
+}
+
+.erp-ribbon__stage:hover,
+.erp-ribbon__stage--active {
+  background: rgba(13, 148, 136, 0.03);
+}
+
+.erp-ribbon__stage:focus-visible {
+  outline: 2px solid var(--e-teal);
+  outline-offset: 2px;
+}
+
+.erp-ribbon__svg {
+  width: 100%;
+  height: 76px;
+  display: block;
+}
+
+/* ====== Scroll Motion Animation Across All Workspace Pages ====== */
+.erp-scroll-item {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 460ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 460ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.erp-scroll-item--in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ====== Settings Multi-Section Grid ====== */
+.erp-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.erp-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.erp-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.erp-tag-pill button {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.erp-tag-pill button:hover {
+  color: #b91c1c;
+}
+
+@media (max-width: 1020px) {
+  .erp-settings-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-scroll-item {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* ====== Confirmation Action Buttons ====== */
+.erp-btn--danger {
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.erp-btn--danger:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+.erp-btn--danger-solid {
+  color: #ffffff;
+  border-color: #dc2626;
+  background: #dc2626;
+}
+
+.erp-btn--danger-solid:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.erp-btn--warn-solid {
+  color: #ffffff;
+  border-color: #d97706;
+  background: #d97706;
+}
+
+.erp-btn--warn-solid:hover {
+  background: #b45309;
+  border-color: #b45309;
 }

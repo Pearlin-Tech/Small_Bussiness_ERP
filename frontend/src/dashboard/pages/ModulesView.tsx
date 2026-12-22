@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { DashIcon } from '../components/IconsDash';
-import { RiseHeading, SplitStatusBar, StockRing, ExpenseBars } from '../components/MotionPrimitives';
+import { RiseHeading, SplitStatusBar, StockRing, ExpenseBars, SalesAreaChart } from '../components/MotionPrimitives';
+import { ScrollSection } from '../components/ScrollReveal';
 import { ProductThumb, QrCodeSvg } from '../components/ProductVisual';
-import { ROLE_LABEL } from '../data/demoData';
+import { ALL_MODULES, ROLE_LABEL, ROLE_MODULES } from '../data/demoData';
 import { downloadCSV, formatINR, formatShortDate, getInitials } from '../utils/format';
 import type {
   Business,
@@ -73,8 +74,24 @@ export function ModulesView({
   const [bizNameDraft, setBizNameDraft] = useState(dataset.business.name);
   const [bizCityDraft, setBizCityDraft] = useState(dataset.business.city);
   const [bizPrefixDraft, setBizPrefixDraft] = useState(dataset.business.invoicePrefix);
+  const [bizTaxDraft, setBizTaxDraft] = useState(String(dataset.business.defaultTaxRate));
+  const [poPrefixDraft, setPoPrefixDraft] = useState('PO-26');
+  const [payTermsDraft, setPayTermsDraft] = useState('Net 15');
+  const [bizAddressDraft, setBizAddressDraft] = useState('GIDC Industrial Area, Phase 2');
+  const [bizPhoneDraft, setBizPhoneDraft] = useState('+91 79 4012 8800');
+  const [masterCats, setMasterCats] = useState<string[]>(['Cables', 'Switchgear', 'Lighting', 'Conduits', 'Safety', 'Power']);
+  const [masterUnits, setMasterUnits] = useState<string[]>(['Pcs', 'Unit', 'Coil', 'Box', 'Length', 'Kit', 'Pack']);
+  const [newCat, setNewCat] = useState('');
+  const [newUnit, setNewUnit] = useState('');
   const [bizSaved, setBizSaved] = useState(false);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: 'danger' | 'warning';
+    onConfirm: () => void;
+  } | null>(null);
 
   const q = globalSearch.trim().toLowerCase();
   const match = (s: string) => !q || s.toLowerCase().includes(q);
@@ -148,6 +165,25 @@ export function ModulesView({
             { label: 'Unpaid', value: unpaidPart, color: '#E11D48' },
           ]}
         />
+
+        <ScrollSection>
+          <section className="erp-card" style={{ padding: '14px 16px' }}>
+            <div className="erp-card__head" style={{ marginBottom: 6 }}>
+              <div>
+                <h2>Billing trend</h2>
+                <p>Scrub or use arrow keys to inspect invoice totals</p>
+              </div>
+              <span className="erp-badge erp-badge--info">{dataset.invoices.length - draftCount} issued</span>
+            </div>
+            <SalesAreaChart
+              data={[...dataset.invoices]
+                .filter((i) => i.status !== 'Draft')
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map((i) => ({ label: formatShortDate(i.date), sales: i.total, expenses: Math.max(0, i.total - i.paidAmount) }))}
+              metric="sales"
+            />
+          </section>
+        </ScrollSection>
 
         <div className="erp-seg-group" role="tablist" style={{ width: 'fit-content', flexWrap: 'wrap' }}>
           {['All', 'Unpaid', 'Partial', 'Paid', 'Draft'].map((tab) => (
@@ -763,6 +799,29 @@ export function ModulesView({
 
         <SplitStatusBar segments={[{ label: 'Incoming', value: incoming, color: '#10B981' }, { label: 'Outgoing', value: outgoing, color: '#7C3AED' }]} />
 
+        <ScrollSection>
+          <section className="erp-card" style={{ padding: '14px 16px' }}>
+            <div className="erp-card__head" style={{ marginBottom: 6 }}>
+              <div>
+                <h2>Cashflow trend</h2>
+                <p>Incoming customer receipts vs outgoing supplier payouts</p>
+              </div>
+              <span className="erp-badge erp-badge--ok">Net {formatINR(incoming - outgoing)}</span>
+            </div>
+            <SalesAreaChart
+              data={[...dataset.payments]
+                .filter((p) => p.status === 'Completed')
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map((p) => ({
+                  label: formatShortDate(p.date),
+                  sales: p.type === 'Incoming' ? p.amount : 0,
+                  expenses: p.type === 'Outgoing' ? p.amount : 0,
+                }))}
+              metric="both"
+            />
+          </section>
+        </ScrollSection>
+
         <div className="erp-split-pane">
           <section className="erp-card erp-row-enter" style={{ padding: 8 }}>
             <div className="erp-table-wrap">
@@ -807,12 +866,51 @@ export function ModulesView({
                   </div>
                 </div>
                 {previewPay.status === 'Completed' && (
-                  <button type="button" className="erp-btn" onClick={() => onReversePayment(previewPay.id)}>Reverse payment</button>
+                  <button
+                    type="button"
+                    className="erp-btn erp-btn--danger"
+                    onClick={() =>
+                      setConfirmAction({
+                        title: `Reverse ${previewPay.ref}?`,
+                        message: `Are you sure you want to reverse this ${previewPay.type.toLowerCase()} payment of ${formatINR(previewPay.amount)} for ${previewPay.partyName}?`,
+                        confirmLabel: 'Yes, reverse payment',
+                        tone: 'danger',
+                        onConfirm: () => onReversePayment(previewPay.id),
+                      })
+                    }
+                  >
+                    Reverse payment
+                  </button>
                 )}
               </div>
             ) : <div className="erp-empty-box"><span>Hover a payment to inspect voucher.</span></div>}
           </aside>
         </div>
+
+        {confirmAction && (
+          <div className="erp-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onClick={() => setConfirmAction(null)}>
+            <div className="erp-modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+              <div className="erp-modal__head">
+                <h2 id="confirm-title">{confirmAction.title}</h2>
+                <button type="button" className="erp-icon-btn" onClick={() => setConfirmAction(null)} aria-label="Close">{DashIcon.x(18)}</button>
+              </div>
+              <p style={{ fontSize: 13.5, color: '#475569', lineHeight: 1.55 }}>{confirmAction.message}</p>
+              <div className="erp-modal__foot">
+                <button type="button" className="erp-btn" onClick={() => setConfirmAction(null)}>Cancel</button>
+                <button
+                  type="button"
+                  className={`erp-btn ${confirmAction.tone === 'danger' ? 'erp-btn--danger-solid' : 'erp-btn--warn-solid'}`}
+                  onClick={() => {
+                    confirmAction.onConfirm();
+                    setConfirmAction(null);
+                  }}
+                >
+                  {confirmAction.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -846,6 +944,25 @@ export function ModulesView({
           </div>
           <ExpenseBars items={breakdown} selected={expCatFilter} onSelect={setExpCatFilter} />
         </section>
+
+        <ScrollSection>
+          <section className="erp-card" style={{ padding: '14px 16px' }}>
+            <div className="erp-card__head" style={{ marginBottom: 6 }}>
+              <div>
+                <h2>Expense trend</h2>
+                <p>Daily posted vouchers over time</p>
+              </div>
+              <span className="erp-badge erp-badge--violet">{dataset.expenses.filter((e) => e.status === 'Posted').length} posted</span>
+            </div>
+            <SalesAreaChart
+              data={[...dataset.expenses]
+                .filter((e) => e.status === 'Posted')
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .map((e) => ({ label: formatShortDate(e.date), sales: 0, expenses: e.amount }))}
+              metric="expenses"
+            />
+          </section>
+        </ScrollSection>
 
         <div className="erp-split-pane">
           <section className="erp-card erp-row-enter" key={expCatFilter} style={{ padding: 8 }}>
@@ -1006,7 +1123,25 @@ export function ModulesView({
                       {m.role !== 'owner' && (
                         <div style={{ display: 'inline-flex', gap: 6 }}>
                           <button type="button" className="erp-btn erp-btn--sm" onClick={() => setResetNotice(`Demo password recovery link queued for ${m.email}.`)}>Reset pass</button>
-                          <button type="button" className="erp-btn erp-btn--sm" onClick={() => onToggleMemberStatus(m.id)}>{m.status === 'Suspended' ? 'Reactivate' : 'Suspend'}</button>
+                          {m.status === 'Suspended' ? (
+                            <button type="button" className="erp-btn erp-btn--sm" onClick={() => onToggleMemberStatus(m.id)}>Reactivate</button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="erp-btn erp-btn--sm erp-btn--danger"
+                              onClick={() =>
+                                setConfirmAction({
+                                  title: `Suspend ${m.name}?`,
+                                  message: `Are you sure you want to suspend ${m.name} (${m.email})? They will lose workspace access until reactivated.`,
+                                  confirmLabel: 'Yes, suspend member',
+                                  tone: 'warning',
+                                  onConfirm: () => onToggleMemberStatus(m.id),
+                                })
+                              }
+                            >
+                              Suspend
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>
@@ -1016,37 +1151,205 @@ export function ModulesView({
             </table>
           </div>
         </section>
+
+        {confirmAction && (
+          <div className="erp-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onClick={() => setConfirmAction(null)}>
+            <div className="erp-modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+              <div className="erp-modal__head">
+                <h2 id="confirm-title">{confirmAction.title}</h2>
+                <button type="button" className="erp-icon-btn" onClick={() => setConfirmAction(null)} aria-label="Close">{DashIcon.x(18)}</button>
+              </div>
+              <p style={{ fontSize: 13.5, color: '#475569', lineHeight: 1.55 }}>{confirmAction.message}</p>
+              <div className="erp-modal__foot">
+                <button type="button" className="erp-btn" onClick={() => setConfirmAction(null)}>Cancel</button>
+                <button
+                  type="button"
+                  className={`erp-btn ${confirmAction.tone === 'danger' ? 'erp-btn--danger-solid' : 'erp-btn--warn-solid'}`}
+                  onClick={() => {
+                    confirmAction.onConfirm();
+                    setConfirmAction(null);
+                  }}
+                >
+                  {confirmAction.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
+    );
+  }
+
+  if (role !== 'owner') {
+    return (
+      <section className="erp-card">
+        <div className="erp-empty-box">
+          <strong>Owner access required</strong>
+          <span>Only the Business Owner can edit business settings, taxes, and master data.</span>
+        </div>
+      </section>
     );
   }
 
   return (
     <div className="erp-content erp-page-enter" style={{ padding: 0 }}>
       <div className="erp-page-head">
-        <div><RiseHeading text="Settings" /><p>Business profile, GST details, and invoice numbering for {dataset.business.name}.</p></div>
+        <div>
+          <RiseHeading text="Settings" />
+          <p>Business profile, GST taxes, document numbering, master data, and role permissions for {dataset.business.name}.</p>
+        </div>
+        {bizSaved && <span className="erp-badge erp-badge--ok">Saved to demo session</span>}
       </div>
-      <section className="erp-card erp-row-enter" style={{ maxWidth: 640 }}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onUpdateBusiness({ name: bizNameDraft, city: bizCityDraft, invoicePrefix: bizPrefixDraft });
-            setBizSaved(true);
-            window.setTimeout(() => setBizSaved(false), 2000);
-          }}
-          style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-        >
-          <div className="erp-form-grid">
-            <div className="erp-field"><label htmlFor="s-name">Business name</label><input id="s-name" className="erp-input" value={bizNameDraft} onChange={(e) => setBizNameDraft(e.target.value)} /></div>
-            <div className="erp-field"><label htmlFor="s-city">City</label><input id="s-city" className="erp-input" value={bizCityDraft} onChange={(e) => setBizCityDraft(e.target.value)} /></div>
-            <div className="erp-field"><label htmlFor="s-prefix">Invoice prefix</label><input id="s-prefix" className="erp-input" value={bizPrefixDraft} onChange={(e) => setBizPrefixDraft(e.target.value)} /></div>
-            <div className="erp-field"><label htmlFor="s-gst">GSTIN (read-only demo)</label><input id="s-gst" className="erp-input" value={dataset.business.gstin} readOnly style={{ background: '#f8fafc' }} /></div>
+
+      <div className="erp-settings-grid">
+        {/* 1. Business Profile & Tax */}
+        <ScrollSection>
+          <section className="erp-card">
+            <div className="erp-card__head">
+              <div>
+                <h2>Business profile & tax</h2>
+                <p>Shown on printed invoices and reports</p>
+              </div>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onUpdateBusiness({
+                  name: bizNameDraft,
+                  city: bizCityDraft,
+                  invoicePrefix: bizPrefixDraft,
+                  defaultTaxRate: Number(bizTaxDraft) || 18,
+                });
+                setBizSaved(true);
+                window.setTimeout(() => setBizSaved(false), 2200);
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div className="erp-form-grid">
+                <div className="erp-field"><label htmlFor="s-name">Business name</label><input id="s-name" className="erp-input" value={bizNameDraft} onChange={(e) => setBizNameDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-city">City</label><input id="s-city" className="erp-input" value={bizCityDraft} onChange={(e) => setBizCityDraft(e.target.value)} /></div>
+                <div className="erp-field erp-field--full"><label htmlFor="s-addr">Business address</label><input id="s-addr" className="erp-input" value={bizAddressDraft} onChange={(e) => setBizAddressDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-phone">Phone</label><input id="s-phone" className="erp-input" value={bizPhoneDraft} onChange={(e) => setBizPhoneDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-gst">GSTIN (demo)</label><input id="s-gst" className="erp-input" value={dataset.business.gstin} readOnly style={{ background: '#f8fafc' }} /></div>
+                <div className="erp-field"><label htmlFor="s-prefix">Invoice prefix</label><input id="s-prefix" className="erp-input" value={bizPrefixDraft} onChange={(e) => setBizPrefixDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-po">PO prefix</label><input id="s-po" className="erp-input" value={poPrefixDraft} onChange={(e) => setPoPrefixDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-tax">Default GST %</label><input id="s-tax" type="number" min="0" max="28" className="erp-input" value={bizTaxDraft} onChange={(e) => setBizTaxDraft(e.target.value)} /></div>
+                <div className="erp-field"><label htmlFor="s-terms">Default payment terms</label><input id="s-terms" className="erp-input" value={payTermsDraft} onChange={(e) => setPayTermsDraft(e.target.value)} /></div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                <button type="submit" className="erp-btn erp-btn--primary">Save business settings</button>
+              </div>
+            </form>
+          </section>
+        </ScrollSection>
+
+        {/* 2. Configurable Master Data */}
+        <ScrollSection delay={60}>
+          <section className="erp-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="erp-card__head" style={{ marginBottom: 0 }}>
+              <div>
+                <h2>Master data lists</h2>
+                <p>Reusable product categories and units of measure</p>
+              </div>
+            </div>
+
+            <div>
+              <strong style={{ display: 'block', fontSize: 12, color: '#475569', marginBottom: 8 }}>Product categories ({masterCats.length})</strong>
+              <div className="erp-tag-list">
+                {masterCats.map((cat) => (
+                  <span key={cat} className="erp-tag-pill">
+                    {cat}
+                    <button type="button" aria-label={`Remove ${cat}`} onClick={() => setMasterCats((list) => list.filter((x) => x !== cat))}>×</button>
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <input className="erp-input" style={{ flex: 1, height: 34 }} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Add category..." />
+                <button
+                  type="button"
+                  className="erp-btn erp-btn--sm"
+                  style={{ height: 34 }}
+                  onClick={() => {
+                    const v = newCat.trim();
+                    if (!v || masterCats.includes(v)) return;
+                    setMasterCats((list) => [...list, v]);
+                    setNewCat('');
+                  }}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: 14 }}>
+              <strong style={{ display: 'block', fontSize: 12, color: '#475569', marginBottom: 8 }}>Units of measure ({masterUnits.length})</strong>
+              <div className="erp-tag-list">
+                {masterUnits.map((u) => (
+                  <span key={u} className="erp-tag-pill">
+                    {u}
+                    <button type="button" aria-label={`Remove ${u}`} onClick={() => setMasterUnits((list) => list.filter((x) => x !== u))}>×</button>
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <input className="erp-input" style={{ flex: 1, height: 34 }} value={newUnit} onChange={(e) => setNewUnit(e.target.value)} placeholder="Add unit..." />
+                <button
+                  type="button"
+                  className="erp-btn erp-btn--sm"
+                  style={{ height: 34 }}
+                  onClick={() => {
+                    const v = newUnit.trim();
+                    if (!v || masterUnits.includes(v)) return;
+                    setMasterUnits((list) => [...list, v]);
+                    setNewUnit('');
+                  }}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </section>
+        </ScrollSection>
+      </div>
+
+      {/* 3. Role & Permission Matrix */}
+      <ScrollSection delay={90}>
+        <section className="erp-card">
+          <div className="erp-card__head">
+            <div>
+              <h2>Role permissions matrix</h2>
+              <p>Exact workspace modules visible to each role (enforced server-side after backend integration)</p>
+            </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button type="submit" className="erp-btn erp-btn--primary">Save settings</button>
-            {bizSaved && <span style={{ fontSize: 13, color: '#047857', fontWeight: 600 }}>Saved to demo session</span>}
+          <div className="erp-table-wrap">
+            <table className="erp-table">
+              <thead>
+                <tr>
+                  <th>Module</th>
+                  <th>Owner</th>
+                  <th>Manager</th>
+                  <th>Sales Staff</th>
+                  <th>Purchasing Staff</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ALL_MODULES.map((m) => (
+                  <tr key={m.id}>
+                    <td><strong>{m.label}</strong></td>
+                    {(['owner', 'manager', 'sales', 'purchasing'] as RoleKey[]).map((rk) => (
+                      <td key={rk}>
+                        <span className={`erp-badge ${ROLE_MODULES[rk].includes(m.id) ? 'erp-badge--ok' : 'erp-badge--muted'}`}>
+                          {ROLE_MODULES[rk].includes(m.id) ? 'Allowed' : 'Hidden'}
+                        </span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </form>
-      </section>
+        </section>
+      </ScrollSection>
     </div>
   );
 }

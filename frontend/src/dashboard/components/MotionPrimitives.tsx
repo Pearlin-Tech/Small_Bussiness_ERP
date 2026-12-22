@@ -184,7 +184,18 @@ export interface SeriesPoint {
 }
 
 /**
- * Compact Sypher-style interactive Sales / Costs / Net Profit chart (175px tall).
+ * Crisp linear path builder for professional financial charts (no wobbly curves).
+ */
+function buildLinearPath(points: { x: number; y: number }[]): string {
+  if (!points.length) return '';
+  return points
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .join(' ');
+}
+
+/**
+ * Compact Sypher-style interactive Sales / Costs / Net Profit chart
+ * enhanced with smooth cubic curves, active-scrub clip highlight, and pointer scrubbing.
  */
 export function SalesAreaChart({
   data,
@@ -195,6 +206,7 @@ export function SalesAreaChart({
   metric: ChartMetric;
   loading?: boolean;
 }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const svgWidth = 680;
   const svgHeight = 180;
@@ -228,8 +240,10 @@ export function SalesAreaChart({
     data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
   const yAt = (v: number) => pad.top + plotH - (Math.max(0, v) / ceilVal) * plotH;
 
-  const linePath = (fn: (d: SeriesPoint) => number) =>
-    data.map((d, i) => `${i === 0 ? 'M' : 'L'}${xAt(i).toFixed(1)} ${yAt(fn(d)).toFixed(1)}`).join(' ');
+  const seriesPoints = (fn: (d: SeriesPoint) => number) =>
+    data.map((d, i) => ({ x: xAt(i), y: yAt(fn(d)) }));
+
+  const linePath = (fn: (d: SeriesPoint) => number) => buildLinearPath(seriesPoints(fn));
 
   const areaPath = (fn: (d: SeriesPoint) => number) => {
     const firstX = xAt(0).toFixed(1);
@@ -240,16 +254,30 @@ export function SalesAreaChart({
 
   const activePoint = activeIdx !== null ? data[activeIdx] : null;
   const activeX = activeIdx !== null ? xAt(activeIdx) : 0;
+  const clipW = activeIdx !== null ? activeX : svgWidth;
 
   const showSales = metric === 'both' || metric === 'sales';
   const showExpenses = metric === 'both' || metric === 'expenses';
 
+  const updateFromPointer = (clientX: number) => {
+    const el = wrapRef.current;
+    if (!el || data.length <= 1) return;
+    const rect = el.getBoundingClientRect();
+    const px = ((clientX - rect.left) / rect.width) * svgWidth;
+    const ratio = Math.min(1, Math.max(0, (px - pad.left) / plotW));
+    setActiveIdx(Math.round(ratio * (data.length - 1)));
+  };
+
   return (
     <div
+      ref={wrapRef}
       className="erp-chart-wrap"
       tabIndex={0}
       role="region"
-      aria-label="Revenue and costs chart. Use arrow keys to inspect values."
+      aria-label="Revenue and costs chart. Scrub or use arrow keys to inspect values."
+      style={{ cursor: 'ew-resize', touchAction: 'none' }}
+      onPointerDown={(e) => updateFromPointer(e.clientX)}
+      onPointerMove={(e) => updateFromPointer(e.clientX)}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') {
           e.preventDefault();
@@ -261,14 +289,17 @@ export function SalesAreaChart({
           setActiveIdx(null);
         }
       }}
-      onMouseLeave={() => setActiveIdx(null)}
+      onPointerLeave={() => setActiveIdx(null)}
     >
       <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="erp-chart-svg">
         <defs>
           <linearGradient id="erp-green-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10B981" stopOpacity="0.16" />
+            <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
             <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
           </linearGradient>
+          <clipPath id="erp-scrub-clip">
+            <rect x="0" y="0" width={clipW} height={svgHeight} style={{ transition: 'width 90ms ease-out' }} />
+          </clipPath>
         </defs>
 
         {yTicks.map((tick) => {
@@ -283,34 +314,40 @@ export function SalesAreaChart({
           );
         })}
 
-        {showSales && <path d={areaPath((d) => d.sales)} fill="url(#erp-green-fill)" className="erp-area-fade" />}
-        {showSales && (
-          <path d={linePath((d) => d.sales)} fill="none" stroke="#10B981" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="erp-line-draw" />
+        {/* Muted base trails when scrubbing */}
+        {activePoint && showSales && (
+          <path d={linePath((d) => d.sales)} fill="none" stroke="#CBD5E1" strokeWidth="1.9" strokeLinecap="round" />
         )}
-        {showExpenses && (
-          <path d={linePath((d) => d.expenses)} fill="none" stroke="#E11D48" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="erp-line-draw" />
-        )}
-        {metric === 'both' && (
-          <path d={linePath((d) => Math.max(0, d.sales - d.expenses))} fill="none" stroke="#0F172A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="erp-line-draw" opacity="0.72" />
+        {activePoint && showExpenses && (
+          <path d={linePath((d) => d.expenses)} fill="none" stroke="#CBD5E1" strokeWidth="1.6" strokeLinecap="round" />
         )}
 
-        {activePoint && <line x1={activeX} x2={activeX} y1={pad.top} y2={pad.top + plotH} stroke="#94A3B8" strokeDasharray="3 3" />}
+        {/* Highlighted active scrubbed region */}
+        <g clipPath={activePoint ? 'url(#erp-scrub-clip)' : undefined}>
+          {showSales && <path d={areaPath((d) => d.sales)} fill="url(#erp-green-fill)" className="erp-area-fade" />}
+          {showSales && (
+            <path d={linePath((d) => d.sales)} fill="none" stroke="#10B981" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="erp-line-draw" />
+          )}
+          {showExpenses && (
+            <path d={linePath((d) => d.expenses)} fill="none" stroke="#E11D48" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="erp-line-draw" />
+          )}
+          {metric === 'both' && (
+            <path d={linePath((d) => Math.max(0, d.sales - d.expenses))} fill="none" stroke="#0F172A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="erp-line-draw" opacity="0.72" />
+          )}
+        </g>
+
+        {activePoint && (
+          <line x1={activeX} x2={activeX} y1={pad.top} y2={pad.top + plotH} stroke="#0D9488" strokeDasharray="3 3" opacity="0.75" />
+        )}
 
         {data.map((d, i) => {
           const x = xAt(i);
           const isAct = activeIdx === i;
           return (
-            <g key={d.label} onMouseEnter={() => setActiveIdx(i)}>
-              <rect
-                x={x - plotW / Math.max(data.length, 2) / 2}
-                y={pad.top}
-                width={plotW / Math.max(data.length - 1, 1)}
-                height={plotH + 20}
-                fill="transparent"
-                style={{ cursor: 'crosshair' }}
-              />
-              {showSales && <circle cx={x} cy={yAt(d.sales)} r={isAct ? 4.5 : 2.3} fill="#fff" stroke="#10B981" strokeWidth={isAct ? 2.5 : 1.6} />}
-              {showExpenses && <circle cx={x} cy={yAt(d.expenses)} r={isAct ? 4 : 2.1} fill="#fff" stroke="#E11D48" strokeWidth={isAct ? 2.2 : 1.5} />}
+            <g key={d.label}>
+              {showSales && isAct && <circle cx={x} cy={yAt(d.sales)} r={7} fill="#10B981" opacity="0.18" />}
+              {showSales && <circle cx={x} cy={yAt(d.sales)} r={isAct ? 4.4 : 2.3} fill="#fff" stroke="#10B981" strokeWidth={isAct ? 2.5 : 1.6} style={{ transition: 'r 120ms ease' }} />}
+              {showExpenses && <circle cx={x} cy={yAt(d.expenses)} r={isAct ? 4 : 2.1} fill="#fff" stroke="#E11D48" strokeWidth={isAct ? 2.2 : 1.5} style={{ transition: 'r 120ms ease' }} />}
               <text x={x} y={svgHeight - 8} textAnchor="middle" className="erp-axis-text">{d.label}</text>
             </g>
           );

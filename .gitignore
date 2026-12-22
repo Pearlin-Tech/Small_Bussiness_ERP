@@ -1,6 +1,13 @@
 
 node_modules/
 .env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
 dist/
 Small_Business_ERP_Milestone_Plan_Updated.docx
 Small_Business_ERP_Technical_Scope.docx
+~$*.docx
+
+~$*.docx
