@@ -54,11 +54,11 @@ export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
             href="/"
             className="brand"
             onClick={(event) => handleRouteClick(event, '/')}
-            aria-label="Small Business ERP home"
+            aria-label="Bizora home"
           >
             <BrandMark />
             <span className="brand__text">
-              Small Business <strong>ERP</strong>
+              <strong>Bizora</strong>
             </span>
           </a>
 
@@ -120,7 +120,7 @@ export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
               <span className="brand">
                 <BrandMark />
                 <span className="brand__text">
-                  Small Business <strong>ERP</strong>
+                  <strong>Bizora</strong>
                 </span>
               </span>
               <button

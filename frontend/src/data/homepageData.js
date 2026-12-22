@@ -641,7 +641,7 @@ export const STAT_TILES = [
 export const FAQ_ITEMS = [
   {
     id: 'faq-scope',
-    question: 'What is included in this Small Business ERP MVP?',
+    question: 'What is included in this Bizora MVP?',
     answer:
       'Ten connected modules: Dashboard, Customer Management, Product & Inventory, Sales & Invoicing, Supplier Management, Purchases & Receiving, Payments & Ledger Views, Expenses, Reports & Exports (six CSV reports), and Settings & Master Data.',
   },

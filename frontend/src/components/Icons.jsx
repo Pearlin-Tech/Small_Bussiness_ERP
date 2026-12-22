@@ -13,46 +13,40 @@ const iconDefaults = {
 };
 
 /**
- * Redesigned original brand mark for Small Business ERP:
- * Interlocking geometric isometric ledger planes + luminous mint vertex dot.
- * Crisp at 16px, 28px, 36px, and hero scale.
+ * Original abstract emblem for Bizora:
+ * Two opposing orbital arcs framing a central luminous diamond core.
+ * No letters — represents unified flow across sales, stock, and balances.
  */
-export function BrandMark({ className = '' }) {
+export function BrandMark({ className = '', tone = 'default' }) {
+  const isPine = tone === 'pine';
+  const coreId = isPine ? 'bz-core-pine' : 'bz-core-default';
   return (
-    <span className={`brand-mark ${className}`.trim()} aria-hidden="true">
+    <span className={`brand-mark ${isPine ? 'brand-mark--pine' : ''} ${className}`.trim()} aria-hidden="true">
       <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
         <defs>
-          <linearGradient id="sb-logo-top" x1="4" y1="4" x2="24" y2="18" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#C4B5FD" />
-            <stop offset="100%" stopColor="#7C3AED" />
-          </linearGradient>
-          <linearGradient id="sb-logo-side" x1="5" y1="12" x2="23" y2="25" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#6D28D9" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#3B0764" stopOpacity="0.82" />
+          <linearGradient id={coreId} x1="9" y1="9" x2="19" y2="19" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={isPine ? '#C8E6D5' : '#F7E5BE'} />
+            <stop offset="100%" stopColor={isPine ? '#74A98E' : '#C9A25B'} />
           </linearGradient>
         </defs>
-        {/* Top isometric ledger plane */}
         <path
-          d="M14 3.5L23.5 9L14 14.5L4.5 9L14 3.5Z"
-          fill="url(#sb-logo-top)"
+          d="M5.5 15.3C4.8 10.2 8.4 5.5 13.5 4.8C16.3 4.4 19 5.3 20.9 7.1L17.9 10.1C16.8 9.1 15.3 8.6 13.7 8.9C11 9.3 9.1 11.9 9.5 14.6L5.5 15.3Z"
+          fill={isPine ? '#F7F6F3' : '#F8FAFC'}
         />
-        {/* Lower interlocking left wing */}
         <path
-          d="M4.5 13.4L12.9 18.2V24.5L4.5 19.7V13.4Z"
-          fill="url(#sb-logo-side)"
+          d="M22.5 12.7C23.2 17.8 19.6 22.5 14.5 23.2C11.7 23.6 9 22.7 7.1 20.9L10.1 17.9C11.2 18.9 12.7 19.4 14.3 19.1C17 18.7 18.9 16.1 18.5 13.4L22.5 12.7Z"
+          fill={isPine ? '#DCE8E1' : '#E2E5EE'}
+          fillOpacity="0.82"
         />
-        {/* Lower interlocking right plane */}
-        <path
-          d="M23.5 13.4L15.1 18.2V24.5L23.5 19.7V13.4Z"
-          fill="#A78BFA"
-          fillOpacity="0.34"
-          stroke="#C4B5FD"
-          strokeOpacity="0.6"
-          strokeWidth="0.9"
-          strokeLinejoin="round"
+        <rect
+          x="11.1"
+          y="11.1"
+          width="5.8"
+          height="5.8"
+          rx="1.4"
+          transform="rotate(45 14 14)"
+          fill={`url(#${coreId})`}
         />
-        {/* Crisp focal vertex dot */}
-        <circle cx="14" cy="9" r="1.8" fill="#050508" />
       </svg>
     </span>
   );

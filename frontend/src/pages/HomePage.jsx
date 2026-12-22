@@ -231,7 +231,7 @@ export function HomePage({ onNavigate }) {
           <div className="container">
             <div className="statement-grid">
               <div className="statement-left">
-                <span className="bracket-pill bracket-pill--light">[ Small Business ERP · MVP ]</span>
+                <span className="bracket-pill bracket-pill--light">[ Bizora · Business ERP ]</span>
                 <ScrollScrubHeading
                   id="statement-title"
                   as="h2"
@@ -598,7 +598,7 @@ export function HomePage({ onNavigate }) {
               <a href="/" className="brand" onClick={(event) => handleRouteClick(event, '/')}>
                 <BrandMark />
                 <span className="brand__text">
-                  Small Business <strong>ERP</strong>
+                  <strong>Bizora</strong>
                 </span>
               </a>
               <p className="rich-footer__note">
@@ -621,6 +621,7 @@ export function HomePage({ onNavigate }) {
                     <li><a href="#roles">Administrator</a></li>
                     <li><a href="#roles">Staff Operations</a></li>
                     <li><a href="/login" onClick={(event) => handleRouteClick(event, '/login')}>Sign-in preview</a></li>
+                    <li><a href="/register" onClick={(event) => handleRouteClick(event, '/register')}>Register business</a></li>
                     <li><a href="#faq">Scope FAQ</a></li>
                   </ul>
                 </div>
@@ -652,7 +653,7 @@ export function HomePage({ onNavigate }) {
           </div>
 
           <div className="rich-footer__bottom">
-            <span>Small Business ERP · Frontend Stage 1</span>
+            <span>Bizora · Business Operations · Stage 1</span>
             <span>Proposed defaults: INR · Asia/Kolkata · 15-day terms · Threshold 5</span>
           </div>
         </div>

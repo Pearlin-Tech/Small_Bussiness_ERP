@@ -5,31 +5,75 @@ import {
   IconArrowRight,
   IconCheckCircle,
   IconLock,
-  IconShieldCheck,
-  IconUserCheck,
 } from '../components/Icons';
-import ownerDeskImg from '../assets/owner-desk.jpg';
+import salesTeamImg from '../assets/team-playbook.jpg';
 
-const DEMO_IDENTITIES = {
-  administrator: {
-    role: 'Administrator',
-    name: 'Ananya Mehta',
-    email: 'admin@demo-erp.local',
-    summary: 'Full access to business settings, taxes, user accounts, transactions, reports, and audit history.',
-  },
-  staff: {
-    role: 'Staff',
-    name: 'Rohan Patel',
-    email: 'staff@demo-erp.local',
-    summary: 'Focused daily access strictly to operational modules assigned by an Administrator.',
-  },
-};
+const DEMO_BUSINESSES = [
+  { id: 'aarav', name: 'Aarav Traders', role: 'Owner', location: 'Ahmedabad · INR' },
+  { id: 'mehta', name: 'Mehta Hardware', role: 'Manager', location: 'Surat · INR' },
+];
+
+/**
+ * Quiet smart role detection from email/username (demo heuristic only).
+ * Supports Owner (Administrator), Manager, Sales Staff, Purchasing Staff,
+ * and multi-business demo membership (`multi@demo.local`).
+ */
+function detectAccount(identifier) {
+  const val = identifier.trim().toLowerCase();
+  if (!val) return null;
+  if (val.startsWith('multi') || val.includes('multi@')) {
+    return {
+      key: 'administrator',
+      label: 'Multiple businesses (2)',
+      name: 'Priya Sharma',
+      scope: 'Choose a business workspace after sign-in',
+      businesses: DEMO_BUSINESSES,
+    };
+  }
+  if (val.startsWith('owner') || val.startsWith('admin') || val.includes('owner@') || val.includes('admin@')) {
+    return {
+      key: 'administrator',
+      label: 'Business Owner',
+      name: 'Ananya Mehta',
+      scope: 'Administrator access — settings, team members, and all operations',
+      businesses: [{ id: 'aarav', name: 'Aarav Traders', role: 'Owner', location: 'Ahmedabad · INR' }],
+    };
+  }
+  if (val.startsWith('manager') || val.includes('manager@')) {
+    return {
+      key: 'staff',
+      label: 'Manager',
+      name: 'Karan Desai',
+      scope: 'Assigned operational modules granted by the owner',
+      businesses: [{ id: 'aarav', name: 'Aarav Traders', role: 'Manager', location: 'Ahmedabad · INR' }],
+    };
+  }
+  if (val.startsWith('sales') || val.includes('sales@')) {
+    return {
+      key: 'staff',
+      label: 'Sales Staff',
+      name: 'Neha Joshi',
+      scope: 'Assigned sales invoices and customer records',
+      businesses: [{ id: 'aarav', name: 'Aarav Traders', role: 'Sales Staff', location: 'Ahmedabad · INR' }],
+    };
+  }
+  if (val.startsWith('purchasing') || val.startsWith('staff') || val.includes('staff@') || val.includes('purchasing@')) {
+    return {
+      key: 'staff',
+      label: 'Purchasing Staff',
+      name: 'Rohan Patel',
+      scope: 'Assigned purchasing, receiving, and inventory functions',
+      businesses: [{ id: 'aarav', name: 'Aarav Traders', role: 'Purchasing Staff', location: 'Ahmedabad · INR' }],
+    };
+  }
+  return null;
+}
 
 function IconEye({ off = false }) {
   return (
     <svg
-      width="18"
-      height="18"
+      width="19"
+      height="19"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -55,30 +99,67 @@ function IconEye({ off = false }) {
   );
 }
 
-export function AuthPage({ mode = 'login', onNavigate }) {
-  const [roleKey, setRoleKey] = useState('administrator');
-  const [email, setEmail] = useState(DEMO_IDENTITIES.administrator.email);
-  const [password, setPassword] = useState('demo-workspace-2026');
+const FEATURE_TILES = [
+  {
+    id: 'sales',
+    title: 'Sales & Billing',
+    text: 'Draft, edit, and issue invoices cleanly.',
+  },
+  {
+    id: 'stock',
+    title: 'Stock Control',
+    text: 'Track every receipt and low-stock item.',
+  },
+  {
+    id: 'ledger',
+    title: 'Daily Balances',
+    text: 'Keep customer and supplier dues clear.',
+  },
+];
+
+export function AuthPage({ mode = 'login', onNavigate, onEnterWorkspace }) {
+  // Sign-in state
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [signedInUser, setSignedInUser] = useState(null);
+  const [selectedBusiness, setSelectedBusiness] = useState(null);
 
-  // Reset-password form state
+  // Register business state
+  const [bizName, setBizName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [regErrors, setRegErrors] = useState({});
+  const [regDone, setRegDone] = useState(false);
+
+  // Forgot / reset password state
   const [resetEmail, setResetEmail] = useState('');
   const [resetError, setResetError] = useState('');
   const [resetSubmitted, setResetSubmitted] = useState(false);
 
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPassError, setNewPassError] = useState('');
+  const [newPassDone, setNewPassDone] = useState(false);
+
   const errorSummaryRef = useRef(null);
-  const emailInputRef = useRef(null);
+  const detected = detectAccount(identifier);
 
   useEffect(() => {
     setErrors({});
     setSubmitting(false);
+    setRegErrors({});
+    setRegDone(false);
     setResetError('');
     setResetSubmitted(false);
-    if (mode !== 'login') setSignedInUser(null);
+    setNewPassError('');
+    setNewPassDone(false);
+    if (mode !== 'login') {
+      setSignedInUser(null);
+      setSelectedBusiness(null);
+    }
   }, [mode]);
 
   const handleNav = (event, path) => {
@@ -88,32 +169,24 @@ export function AuthPage({ mode = 'login', onNavigate }) {
     }
   };
 
-  const selectDemoRole = (key) => {
-    setRoleKey(key);
-    setEmail(DEMO_IDENTITIES[key].email);
-    setPassword('demo-workspace-2026');
-    setErrors({});
-  };
-
   const handleLoginSubmit = (event) => {
     event.preventDefault();
-    const nextErrors = {};
-    const trimmedEmail = email.trim();
+    const next = {};
+    const trimmed = identifier.trim();
 
-    if (!trimmedEmail) {
-      nextErrors.email = 'Enter your work email address.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      nextErrors.email = 'Enter a valid email address (for example, name@company.com).';
+    if (!trimmed) {
+      next.identifier = 'Please enter your work email or username.';
+    } else if (trimmed.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      next.identifier = 'Please enter a valid email address.';
     }
-
     if (!password) {
-      nextErrors.password = 'Enter your password.';
+      next.password = 'Please enter your password.';
     } else if (password.length < 6) {
-      nextErrors.password = 'Password must be at least 6 characters.';
+      next.password = 'Password must be at least 6 characters.';
     }
 
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+    if (Object.keys(next).length > 0) {
+      setErrors(next);
       window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
       return;
     }
@@ -121,214 +194,302 @@ export function AuthPage({ mode = 'login', onNavigate }) {
     setErrors({});
     setSubmitting(true);
 
-    // Brief accessible loading feedback representing future auth API call
     window.setTimeout(() => {
       setSubmitting(false);
-      const demoProfile =
-        trimmedEmail.toLowerCase().includes('staff')
-          ? DEMO_IDENTITIES.staff
-          : DEMO_IDENTITIES[roleKey];
-      setSignedInUser({
-        ...demoProfile,
-        email: trimmedEmail,
-        remember,
-      });
+      const account = detected || {
+        key: 'staff',
+        label: 'Sales Staff',
+        name: trimmed.split('@')[0] || 'Team Member',
+        scope: 'Assigned operational modules only (demo fallback)',
+        businesses: [{ id: 'aarav', name: 'Aarav Traders', role: 'Sales Staff', location: 'Ahmedabad · INR' }],
+      };
+      setSignedInUser({ ...account, email: trimmed });
+      if (account.businesses.length === 1) {
+        setSelectedBusiness(account.businesses[0]);
+      } else {
+        setSelectedBusiness(null);
+      }
     }, 520);
+  };
+
+  const handleRegisterSubmit = (event) => {
+    event.preventDefault();
+    const next = {};
+    if (!bizName.trim()) next.bizName = 'Enter your business name.';
+    if (!ownerName.trim()) next.ownerName = 'Enter the owner name.';
+    const emailTrim = ownerEmail.trim();
+    if (!emailTrim) next.ownerEmail = 'Enter your work email.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      next.ownerEmail = 'Enter a valid email address.';
+    }
+    if (Object.keys(next).length > 0) {
+      setRegErrors(next);
+      return;
+    }
+    setRegErrors({});
+    setRegDone(true);
   };
 
   const handleResetSubmit = (event) => {
     event.preventDefault();
     const trimmed = resetEmail.trim();
-    if (!trimmed) {
-      setResetError('Enter your registered work email address.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setResetError('Enter a valid email address.');
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setResetError('Please enter a valid work email address.');
       return;
     }
     setResetError('');
     setResetSubmitted(true);
   };
 
+  const handleNewPassSubmit = (event) => {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setNewPassError('New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setNewPassError('Passwords do not match.');
+      return;
+    }
+    setNewPassError('');
+    setNewPassDone(true);
+  };
+
   const errorList = Object.entries(errors);
+  const needsBusinessPick = signedInUser && signedInUser.businesses.length > 1 && !selectedBusiness;
 
   return (
-    <div className="auth-shell">
+    <div className="pine-shell">
       <a href="#auth-main" className="skip-link">
-        Skip to sign-in form
+        Skip to form
       </a>
 
-      {/* Left Column — Light Theme Authentication Form */}
-      <div className="auth-pane">
-        <header className="auth-topbar">
+      {/* LEFT SIDE — Sales & Management Photo + Animated Interactive Boxes */}
+      <aside className="pine-left" aria-label="Everyday sales and operations">
+        <div className="pine-photo-wrap">
+          <img
+            src={salesTeamImg}
+            alt="Small business team collaborating around an oak desk with sales notebooks and a laptop"
+            decoding="async"
+            width="1152"
+            height="864"
+          />
+          <div className="pine-photo-scrim" aria-hidden="true" />
+
+          <div className="pine-photo-content">
+            <h2 className="pine-photo-heading">
+              Simple tools for daily sales and management.
+            </h2>
+
+            <div className="pine-tiles">
+              {FEATURE_TILES.map((tile, idx) => (
+                <div
+                  key={tile.id}
+                  className="pine-tile"
+                  style={{ animationDelay: `${160 + idx * 110}ms` }}
+                >
+                  <strong>{tile.title}</strong>
+                  <span>{tile.text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* RIGHT SIDE — Minimal Warm-Ivory Auth Form */}
+      <div className="pine-right">
+        <header className="pine-header">
           <a
             href="/"
-            className="auth-brand"
+            className="pine-brand"
             onClick={(event) => handleNav(event, '/')}
-            aria-label="Small Business ERP home"
+            aria-label="Bizora home"
           >
-            <BrandMark className="brand-mark--sm" />
+            <BrandMark className="brand-mark--sm" tone="pine" />
             <span>
-              Small Business <strong>ERP</strong>
+              <strong>Bizora</strong>
             </span>
           </a>
 
           <a
             href="/"
-            className="auth-back-link"
+            className="pine-back"
             onClick={(event) => handleNav(event, '/')}
           >
             <IconArrowLeft width={15} height={15} />
-            <span>Back to home</span>
+            <span>Back</span>
           </a>
         </header>
 
-        <main id="auth-main" className="auth-main">
-          {/* SIGNED-IN DEMO CONFIRMATION */}
-          {signedInUser && (
-            <section className="auth-card auth-animate" aria-live="polite">
-              <div className="auth-status-icon auth-status-icon--success" aria-hidden="true">
-                <IconCheckCircle width={24} height={24} />
+        <main id="auth-main" className="pine-main">
+          {/* MULTI-BUSINESS SELECTOR */}
+          {needsBusinessPick && (
+            <section className="pine-formbox pine-enter" aria-labelledby="pick-biz-heading">
+              <div className="pine-badge">
+                <span>2 workspaces found</span>
               </div>
-              <span className="auth-eyebrow">Demo Session Active</span>
-              <h1 className="auth-title">Welcome, {signedInUser.name}</h1>
-              <p className="auth-subtitle">
-                You are previewing Stage 2 authentication as <strong>{signedInUser.role}</strong> ({signedInUser.email}).
-                The Stage 3 management workspace is queued next and awaiting approval.
+              <h1 id="pick-biz-heading">Choose a business</h1>
+              <p className="pine-sub">
+                Your account belongs to multiple businesses. Each workspace keeps its records separate.
               </p>
 
-              <div className="auth-summary-box">
-                <div className="auth-summary-row">
-                  <span>Role</span>
-                  <strong>{signedInUser.role}</strong>
-                </div>
-                <div className="auth-summary-row">
-                  <span>Access scope</span>
-                  <strong>{signedInUser.role === 'Administrator' ? 'All 10 modules + Settings' : 'Assigned operations only'}</strong>
-                </div>
-                <div className="auth-summary-row">
-                  <span>Defaults</span>
-                  <strong>INR · Asia/Kolkata</strong>
-                </div>
-              </div>
-
-              <div className="auth-action-stack">
-                <button
-                  type="button"
-                  className="auth-submit"
-                  onClick={() => setSignedInUser(null)}
-                >
-                  <span>Sign out of demo session</span>
-                </button>
-                <a
-                  href="/"
-                  className="auth-secondary-btn"
-                  onClick={(event) => handleNav(event, '/')}
-                >
-                  Return to public homepage
-                </a>
+              <div className="pine-biz-list">
+                {signedInUser.businesses.map((biz) => (
+                  <button
+                    key={biz.id}
+                    type="button"
+                    className="pine-biz-item"
+                    onClick={() => setSelectedBusiness(biz)}
+                  >
+                    <div>
+                      <strong>{biz.name}</strong>
+                      <span>{biz.role} · {biz.location}</span>
+                    </div>
+                    <IconArrowRight width={17} height={17} />
+                  </button>
+                ))}
               </div>
             </section>
           )}
 
-          {/* LOGIN VIEW */}
-          {!signedInUser && mode === 'login' && (
-            <section className="auth-card auth-animate" aria-labelledby="login-heading">
-              <span className="auth-eyebrow">Stage 2 · Workspace Access</span>
-              <h1 id="login-heading" className="auth-title">
-                Sign in to your workspace
-              </h1>
-              <p className="auth-subtitle">
-                Enter your Administrator-provisioned credentials. Public self-registration is disabled in this ERP.
+          {/* SIGNED-IN WORKSPACE CONFIRMATION */}
+          {signedInUser && selectedBusiness && (
+            <section className="pine-formbox pine-enter" aria-live="polite">
+              <div className="pine-badge pine-badge--ok">
+                <IconCheckCircle width={16} height={16} />
+                <span>Demo session active</span>
+              </div>
+              <h1>Welcome, {signedInUser.name}</h1>
+              <p className="pine-sub">
+                Opened <strong>{selectedBusiness.name}</strong> as <strong>{selectedBusiness.role}</strong>.
               </p>
 
-              {/* Demo Identity Quick-Fill Switcher */}
-              <div className="demo-switcher" role="group" aria-label="Demo identity quick fill">
-                <div className="demo-switcher__head">
-                  <span>Demo preview identity</span>
-                  <span className="demo-pill">Not live auth</span>
+              <div className="pine-session">
+                <div>
+                  <span>Business</span>
+                  <strong>{selectedBusiness.name}</strong>
                 </div>
-                <div className="demo-tabs">
-                  <button
-                    type="button"
-                    aria-pressed={roleKey === 'administrator'}
-                    className={`demo-tab ${roleKey === 'administrator' ? 'demo-tab--active' : ''}`}
-                    onClick={() => selectDemoRole('administrator')}
-                  >
-                    <IconShieldCheck width={15} height={15} />
-                    <span>Administrator</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={roleKey === 'staff'}
-                    className={`demo-tab ${roleKey === 'staff' ? 'demo-tab--active' : ''}`}
-                    onClick={() => selectDemoRole('staff')}
-                  >
-                    <IconUserCheck width={15} height={15} />
-                    <span>Staff</span>
-                  </button>
+                <div>
+                  <span>Role</span>
+                  <strong>{selectedBusiness.role}</strong>
                 </div>
-                <p className="demo-switcher__note">{DEMO_IDENTITIES[roleKey].summary}</p>
+                <div>
+                  <span>Access</span>
+                  <strong>{signedInUser.scope}</strong>
+                </div>
               </div>
 
-              {/* Linked accessible error summary */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {onEnterWorkspace && (
+                  <button
+                    type="button"
+                    className="pine-btn"
+                    onClick={() => {
+                      const roleMap = {
+                        Owner: 'owner',
+                        Manager: 'manager',
+                        'Sales Staff': 'sales',
+                        'Purchasing Staff': 'purchasing',
+                      };
+                      const role = roleMap[selectedBusiness.role] || 'owner';
+                      onEnterWorkspace({
+                        name: signedInUser.name,
+                        email: signedInUser.email,
+                        role,
+                        roleLabel: selectedBusiness.role,
+                        businessId: selectedBusiness.id,
+                        businessIds: signedInUser.businesses.map((b) => b.id),
+                      });
+                    }}
+                  >
+                    <span>Open workspace</span>
+                    <IconArrowRight width={18} height={18} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={onEnterWorkspace ? 'pine-google-btn' : 'pine-btn'}
+                  style={onEnterWorkspace ? { cursor: 'pointer', color: '#1e4d3b', opacity: 1 } : undefined}
+                  onClick={() => {
+                    setSignedInUser(null);
+                    setSelectedBusiness(null);
+                    setPassword('');
+                  }}
+                >
+                  <span>Sign out</span>
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* SHARED SIGN-IN VIEW */}
+          {!signedInUser && mode === 'login' && (
+            <section className="pine-formbox pine-enter" aria-labelledby="login-heading">
+              <h1 id="login-heading">Sign in</h1>
+              <p className="pine-sub">
+                Owners, managers, and staff sign in with the same work account.
+              </p>
+
               {errorList.length > 0 && (
                 <div
                   ref={errorSummaryRef}
                   tabIndex={-1}
                   role="alert"
-                  className="auth-error-summary"
+                  className="pine-error-summary"
                 >
-                  <strong>Please fix {errorList.length} field{errorList.length > 1 ? 's' : ''}:</strong>
-                  <ul>
-                    {errorList.map(([field, message]) => (
-                      <li key={field}>
-                        <a href={`#auth-${field}`}>{message}</a>
-                      </li>
-                    ))}
-                  </ul>
+                  {errorList.map(([key, msg]) => (
+                    <div key={key}>{msg}</div>
+                  ))}
                 </div>
               )}
 
-              <form onSubmit={handleLoginSubmit} noValidate className="auth-form">
-                <div className="auth-field">
+              <form onSubmit={handleLoginSubmit} noValidate className="pine-form">
+                <div className="pine-field">
                   <label htmlFor="auth-email">Work email</label>
                   <input
-                    ref={emailInputRef}
                     id="auth-email"
                     name="email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
+                    type="text"
+                    autoComplete="username"
+                    value={identifier}
                     onChange={(event) => {
-                      setEmail(event.target.value);
-                      if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                      setIdentifier(event.target.value);
+                      if (errors.identifier) setErrors((p) => ({ ...p, identifier: undefined }));
                     }}
-                    aria-invalid={Boolean(errors.email)}
-                    aria-describedby={errors.email ? 'auth-email-error' : undefined}
-                    className={`auth-input ${errors.email ? 'auth-input--invalid' : ''}`}
-                    placeholder="you@company.com"
+                    aria-invalid={Boolean(errors.identifier)}
+                    aria-describedby={errors.identifier ? 'auth-email-err' : undefined}
+                    className={`pine-input ${errors.identifier ? 'pine-input--error' : ''}`}
+                    placeholder="name@company.com"
                   />
-                  {errors.email && (
-                    <span id="auth-email-error" className="auth-field-error">
-                      {errors.email}
+                  {errors.identifier && (
+                    <span id="auth-email-err" className="pine-field-err">
+                      {errors.identifier}
+                    </span>
+                  )}
+                  {!errors.identifier && detected && (
+                    <span
+                      className={`pine-role-hint pine-role-hint--${detected.key}`}
+                      role="status"
+                    >
+                      <i aria-hidden="true" />
+                      {detected.label}
                     </span>
                   )}
                 </div>
 
-                <div className="auth-field">
-                  <div className="auth-label-row">
+                <div className="pine-field">
+                  <div className="pine-label-row">
                     <label htmlFor="auth-password">Password</label>
                     <a
                       href="/reset-password"
-                      className="auth-inline-link"
+                      className="pine-link"
                       onClick={(event) => handleNav(event, '/reset-password')}
                     >
                       Forgot password?
                     </a>
                   </div>
-                  <div className="auth-password-wrap">
+                  <div className="pine-pass-wrap">
                     <input
                       id="auth-password"
                       name="password"
@@ -337,16 +498,16 @@ export function AuthPage({ mode = 'login', onNavigate }) {
                       value={password}
                       onChange={(event) => {
                         setPassword(event.target.value);
-                        if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                        if (errors.password) setErrors((p) => ({ ...p, password: undefined }));
                       }}
                       aria-invalid={Boolean(errors.password)}
-                      aria-describedby={errors.password ? 'auth-password-error' : undefined}
-                      className={`auth-input auth-input--password ${errors.password ? 'auth-input--invalid' : ''}`}
-                      placeholder="Enter your password"
+                      aria-describedby={errors.password ? 'auth-pass-err' : undefined}
+                      className={`pine-input pine-input--pass ${errors.password ? 'pine-input--error' : ''}`}
+                      placeholder="Enter password"
                     />
                     <button
                       type="button"
-                      className="auth-eye-btn"
+                      className="pine-eye"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                       aria-pressed={showPassword}
                       onClick={() => setShowPassword((prev) => !prev)}
@@ -355,80 +516,207 @@ export function AuthPage({ mode = 'login', onNavigate }) {
                     </button>
                   </div>
                   {errors.password && (
-                    <span id="auth-password-error" className="auth-field-error">
+                    <span id="auth-pass-err" className="pine-field-err">
                       {errors.password}
                     </span>
                   )}
                 </div>
 
-                <label className="auth-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(event) => setRemember(event.target.checked)}
-                  />
-                  <span>Keep session active on this device</span>
-                </label>
-
                 <button
                   type="submit"
-                  className="auth-submit"
+                  className="pine-btn"
                   disabled={submitting}
                 >
                   {submitting ? (
                     <>
-                      <span className="auth-spinner" aria-hidden="true" />
-                      <span>Verifying demo credentials</span>
+                      <span className="pine-spinner" aria-hidden="true" />
+                      <span>Signing in…</span>
                     </>
                   ) : (
                     <>
-                      <span>Sign in as {DEMO_IDENTITIES[roleKey].role}</span>
-                      <IconArrowRight width={16} height={16} />
+                      <span>Sign in</span>
+                      <IconArrowRight width={18} height={18} />
                     </>
                   )}
                 </button>
+
+                <button
+                  type="button"
+                  className="pine-google-btn"
+                  disabled
+                  title="Google sign-in is planned as a future option"
+                >
+                  <span>Continue with Google (coming soon)</span>
+                </button>
               </form>
 
-              <div className="auth-footer-links">
+              <p className="pine-note">
+                New business?{' '}
                 <a
-                  href="/session-expired"
-                  onClick={(event) => handleNav(event, '/session-expired')}
+                  href="/register"
+                  className="pine-link"
+                  onClick={(event) => handleNav(event, '/register')}
                 >
-                  Preview expired-session state
+                  Register business
                 </a>
-                <span aria-hidden="true">·</span>
-                <span>Need an account? Contact your Administrator</span>
-              </div>
+                {' · '}Demo: <strong>owner@demo.local</strong>, <strong>sales@demo.local</strong>, or <strong>multi@demo.local</strong>
+              </p>
             </section>
           )}
 
-          {/* ADMINISTRATOR-ASSISTED PASSWORD RESET VIEW */}
-          {!signedInUser && mode === 'reset-password' && (
-            <section className="auth-card auth-animate" aria-labelledby="reset-heading">
-              <div className="auth-status-icon" aria-hidden="true">
-                <IconLock width={22} height={22} />
+          {/* REGISTER BUSINESS VIEW */}
+          {!signedInUser && mode === 'register' && (
+            <section className="pine-formbox pine-enter" aria-labelledby="register-heading">
+              <div className="pine-steps" aria-label="Onboarding progress">
+                <span className={!regDone ? 'pine-step pine-step--active' : 'pine-step'}>
+                  1. Business details
+                </span>
+                <span className={regDone ? 'pine-step pine-step--active' : 'pine-step'}>
+                  2. Confirmation
+                </span>
               </div>
-              <span className="auth-eyebrow">Administrator-Assisted Reset</span>
-              <h1 id="reset-heading" className="auth-title">
-                Request a password reset
-              </h1>
-              <p className="auth-subtitle">
-                To keep accounts protected, password resets are approved and issued by a business Administrator inside Settings.
+
+              {regDone ? (
+                <>
+                  <div className="pine-badge pine-badge--ok">
+                    <IconCheckCircle width={16} height={16} />
+                    <span>Demo workspace requested</span>
+                  </div>
+                  <h1 id="register-heading">You’re on the list</h1>
+                  <p className="pine-sub">
+                    <strong>{bizName}</strong> has been prepared for owner <strong>{ownerName}</strong> ({ownerEmail}). Real provisioning connects with PostgreSQL and Prisma in backend integration.
+                  </p>
+                  <a
+                    href="/login"
+                    className="pine-btn"
+                    onClick={(event) => handleNav(event, '/login')}
+                  >
+                    <span>Go to sign in</span>
+                    <IconArrowRight width={18} height={18} />
+                  </a>
+                </>
+              ) : (
+                <>
+                  <h1 id="register-heading">Register business</h1>
+                  <p className="pine-sub">
+                    Create a separate workspace for your business. Employees can be invited later under Settings → Team members.
+                  </p>
+
+                  <form onSubmit={handleRegisterSubmit} noValidate className="pine-form">
+                    <div className="pine-field">
+                      <label htmlFor="reg-biz">Business name</label>
+                      <input
+                        id="reg-biz"
+                        type="text"
+                        value={bizName}
+                        onChange={(e) => {
+                          setBizName(e.target.value);
+                          if (regErrors.bizName) setRegErrors((p) => ({ ...p, bizName: undefined }));
+                        }}
+                        aria-invalid={Boolean(regErrors.bizName)}
+                        className={`pine-input ${regErrors.bizName ? 'pine-input--error' : ''}`}
+                        placeholder="Aarav Traders"
+                      />
+                      {regErrors.bizName && <span className="pine-field-err">{regErrors.bizName}</span>}
+                    </div>
+
+                    <div className="pine-field">
+                      <label htmlFor="reg-owner">Owner name</label>
+                      <input
+                        id="reg-owner"
+                        type="text"
+                        value={ownerName}
+                        onChange={(e) => {
+                          setOwnerName(e.target.value);
+                          if (regErrors.ownerName) setRegErrors((p) => ({ ...p, ownerName: undefined }));
+                        }}
+                        aria-invalid={Boolean(regErrors.ownerName)}
+                        className={`pine-input ${regErrors.ownerName ? 'pine-input--error' : ''}`}
+                        placeholder="Ananya Mehta"
+                      />
+                      {regErrors.ownerName && <span className="pine-field-err">{regErrors.ownerName}</span>}
+                    </div>
+
+                    <div className="pine-field">
+                      <label htmlFor="reg-email">Work email</label>
+                      <input
+                        id="reg-email"
+                        type="email"
+                        autoComplete="email"
+                        value={ownerEmail}
+                        onChange={(e) => {
+                          setOwnerEmail(e.target.value);
+                          if (regErrors.ownerEmail) setRegErrors((p) => ({ ...p, ownerEmail: undefined }));
+                        }}
+                        aria-invalid={Boolean(regErrors.ownerEmail)}
+                        className={`pine-input ${regErrors.ownerEmail ? 'pine-input--error' : ''}`}
+                        placeholder="owner@company.com"
+                      />
+                      {regErrors.ownerEmail && <span className="pine-field-err">{regErrors.ownerEmail}</span>}
+                    </div>
+
+                    <button type="submit" className="pine-btn">
+                      <span>Continue</span>
+                      <IconArrowRight width={18} height={18} />
+                    </button>
+                  </form>
+
+                  <p className="pine-note">
+                    Already registered?{' '}
+                    <a
+                      href="/login"
+                      className="pine-link"
+                      onClick={(event) => handleNav(event, '/login')}
+                    >
+                      Sign in
+                    </a>
+                  </p>
+                </>
+              )}
+            </section>
+          )}
+
+          {/* FORGOT PASSWORD — NEUTRAL RECOVERY REQUEST */}
+          {!signedInUser && mode === 'reset-password' && (
+            <section className="pine-formbox pine-enter" aria-labelledby="reset-heading">
+              <div className="pine-badge">
+                <IconLock width={15} height={15} />
+                <span>Password recovery</span>
+              </div>
+              <h1 id="reset-heading">Forgot password</h1>
+              <p className="pine-sub">
+                Enter your work email and we’ll explain the next step for resetting your access.
               </p>
 
               {resetSubmitted ? (
-                <div className="auth-reset-done" role="status">
-                  <IconCheckCircle width={20} height={20} />
-                  <div>
-                    <strong>Demo reset request logged</strong>
-                    <p>
-                      A sample reset ticket has been recorded for <strong>{resetEmail}</strong>. No external email was sent because backend APIs are not connected yet.
-                    </p>
+                <>
+                  <div className="pine-reset-ok" role="status">
+                    <IconCheckCircle width={18} height={18} />
+                    <span>
+                      If an account matches <strong>{resetEmail}</strong>, recovery instructions will be sent. (Demo preview — no email sent.)
+                    </span>
                   </div>
-                </div>
+                  <div className="pine-demo-links">
+                    <a
+                      href="/reset-link"
+                      className="pine-link"
+                      onClick={(event) => handleNav(event, '/reset-link')}
+                    >
+                      Preview reset screen
+                    </a>
+                    <span aria-hidden="true">·</span>
+                    <a
+                      href="/reset-expired"
+                      className="pine-link"
+                      onClick={(event) => handleNav(event, '/reset-expired')}
+                    >
+                      Preview expired link
+                    </a>
+                  </div>
+                </>
               ) : (
-                <form onSubmit={handleResetSubmit} noValidate className="auth-form">
-                  <div className="auth-field">
+                <form onSubmit={handleResetSubmit} noValidate className="pine-form">
+                  <div className="pine-field">
                     <label htmlFor="reset-email">Work email</label>
                     <input
                       id="reset-email"
@@ -440,21 +728,21 @@ export function AuthPage({ mode = 'login', onNavigate }) {
                         if (resetError) setResetError('');
                       }}
                       aria-invalid={Boolean(resetError)}
-                      className={`auth-input ${resetError ? 'auth-input--invalid' : ''}`}
+                      className={`pine-input ${resetError ? 'pine-input--error' : ''}`}
                       placeholder="name@company.com"
                     />
-                    {resetError && <span className="auth-field-error">{resetError}</span>}
+                    {resetError && <span className="pine-field-err">{resetError}</span>}
                   </div>
-                  <button type="submit" className="auth-submit">
-                    <span>Submit reset request</span>
-                    <IconArrowRight width={16} height={16} />
+                  <button type="submit" className="pine-btn">
+                    <span>Send recovery request</span>
+                    <IconArrowRight width={18} height={18} />
                   </button>
                 </form>
               )}
 
               <a
                 href="/login"
-                className="auth-secondary-btn"
+                className="pine-back-text"
                 onClick={(event) => handleNav(event, '/login')}
               >
                 <IconArrowLeft width={15} height={15} />
@@ -463,88 +751,129 @@ export function AuthPage({ mode = 'login', onNavigate }) {
             </section>
           )}
 
+          {/* PASSWORD RESET LINK SCREEN -> COMPLETED RESET */}
+          {!signedInUser && mode === 'reset-link' && (
+            <section className="pine-formbox pine-enter" aria-labelledby="newpass-heading">
+              {newPassDone ? (
+                <>
+                  <div className="pine-badge pine-badge--ok">
+                    <IconCheckCircle width={16} height={16} />
+                    <span>Password updated</span>
+                  </div>
+                  <h1 id="newpass-heading">Reset complete</h1>
+                  <p className="pine-sub">
+                    Your demo password reset is finished. You can return to sign in.
+                  </p>
+                  <a
+                    href="/login"
+                    className="pine-btn"
+                    onClick={(event) => handleNav(event, '/login')}
+                  >
+                    <span>Return to sign in</span>
+                    <IconArrowRight width={18} height={18} />
+                  </a>
+                </>
+              ) : (
+                <>
+                  <h1 id="newpass-heading">Set new password</h1>
+                  <p className="pine-sub">Choose a strong password for your account.</p>
+                  <form onSubmit={handleNewPassSubmit} noValidate className="pine-form">
+                    <div className="pine-field">
+                      <label htmlFor="new-pass">New password</label>
+                      <input
+                        id="new-pass"
+                        type="password"
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          if (newPassError) setNewPassError('');
+                        }}
+                        className="pine-input"
+                        placeholder="At least 8 characters"
+                      />
+                    </div>
+                    <div className="pine-field">
+                      <label htmlFor="confirm-pass">Confirm password</label>
+                      <input
+                        id="confirm-pass"
+                        type="password"
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          if (newPassError) setNewPassError('');
+                        }}
+                        className="pine-input"
+                        placeholder="Repeat new password"
+                      />
+                      {newPassError && <span className="pine-field-err">{newPassError}</span>}
+                    </div>
+                    <button type="submit" className="pine-btn">
+                      <span>Save password</span>
+                      <IconArrowRight width={18} height={18} />
+                    </button>
+                  </form>
+                </>
+              )}
+            </section>
+          )}
+
+          {/* EXPIRED RESET LINK SCREEN */}
+          {!signedInUser && mode === 'reset-expired' && (
+            <section className="pine-formbox pine-enter" aria-labelledby="link-exp-heading">
+              <div className="pine-badge pine-badge--warn">
+                <IconLock width={15} height={15} />
+                <span>Link expired</span>
+              </div>
+              <h1 id="link-exp-heading">Reset link expired</h1>
+              <p className="pine-sub">
+                For security, recovery links expire after a short period. Request a new link to continue.
+              </p>
+              <a
+                href="/reset-password"
+                className="pine-btn"
+                onClick={(event) => handleNav(event, '/reset-password')}
+              >
+                <span>Request a new link</span>
+                <IconArrowRight width={18} height={18} />
+              </a>
+            </section>
+          )}
+
           {/* SESSION EXPIRED VIEW */}
           {!signedInUser && mode === 'session-expired' && (
-            <section className="auth-card auth-animate" aria-labelledby="expired-heading">
-              <div className="auth-status-icon auth-status-icon--warn" aria-hidden="true">
-                <IconLock width={22} height={22} />
+            <section className="pine-formbox pine-enter" aria-labelledby="expired-heading">
+              <div className="pine-badge pine-badge--warn">
+                <IconLock width={15} height={15} />
+                <span>Session expired</span>
               </div>
-              <span className="auth-eyebrow">Security Notice</span>
-              <h1 id="expired-heading" className="auth-title">
-                Your session has expired
-              </h1>
-              <p className="auth-subtitle">
-                For your business data’s protection, inactive sessions automatically expire. Unsaved drafts are preserved locally where supported when connected.
+              <h1 id="expired-heading">Sign in again</h1>
+              <p className="pine-sub">
+                You were signed out after a period of inactivity.
               </p>
-
-              <div className="auth-action-stack">
-                <a
-                  href="/login"
-                  className="auth-submit"
-                  onClick={(event) => handleNav(event, '/login')}
-                >
-                  <span>Sign in again</span>
-                  <IconArrowRight width={16} height={16} />
-                </a>
-                <a
-                  href="/"
-                  className="auth-secondary-btn"
-                  onClick={(event) => handleNav(event, '/')}
-                >
-                  Back to public homepage
-                </a>
-              </div>
+              <a
+                href="/login"
+                className="pine-btn"
+                onClick={(event) => handleNav(event, '/login')}
+              >
+                <span>Sign in</span>
+                <IconArrowRight width={18} height={18} />
+              </a>
             </section>
           )}
         </main>
 
-        <footer className="auth-bottom">
-          <span>Small Business ERP · Proposed defaults: INR · Asia/Kolkata</span>
-          <span>Stage 2 preview</span>
+        <footer className="pine-footer">
+          <span>Demo data only · Planned backend: PostgreSQL + Prisma</span>
+          <a
+            href="/session-expired"
+            onClick={(event) => handleNav(event, '/session-expired')}
+          >
+            Session info
+          </a>
         </footer>
       </div>
-
-      {/* Right Column — Calm Light Architectural Preview Showcase */}
-      <aside className="auth-showcase" aria-label="Workspace overview highlights">
-        <div className="auth-showcase__inner">
-          <div className="auth-showcase__badge">
-            <span className="auth-badge-dot" aria-hidden="true" />
-            <span>Light Workspace Ready</span>
-          </div>
-
-          <h2 className="auth-showcase__title">
-            One calm workspace for everyday operations.
-          </h2>
-          <p className="auth-showcase__copy">
-            Customers, inventory, purchasing, invoicing, payments, expenses, and six CSV-exportable reports—governed by role-based access.
-          </p>
-
-          <figure className="auth-photo-card">
-            <img
-              src={ownerDeskImg}
-              alt="Small business owner standing near a sunlit studio window reviewing a notebook and tablet"
-              decoding="async"
-              width="1152"
-              height="864"
-            />
-          </figure>
-
-          <div className="auth-metric-strip">
-            <div>
-              <strong className="tabular">10</strong>
-              <span>MVP Modules</span>
-            </div>
-            <div>
-              <strong className="tabular">6</strong>
-              <span>CSV Reports</span>
-            </div>
-            <div>
-              <strong className="tabular">2</strong>
-              <span>User Roles</span>
-            </div>
-          </div>
-        </div>
-      </aside>
     </div>
   );
 }
