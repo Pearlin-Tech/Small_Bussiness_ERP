@@ -5,12 +5,15 @@ import './styles/global.css';
 import './styles/home.css';
 import './styles/auth.css';
 import './styles/dashboard.css';
+import './styles/pwa.css';
 import { HomePage } from './pages/HomePage';
 import { ReviewsPage } from './pages/ReviewsPage';
 import { AuthPage } from './pages/AuthPage';
 import { SetupBusinessScreen, SuspendedScreen, VerifyEmailScreen } from './pages/OnboardingScreens';
 import { DashboardApp } from './dashboard/pages/DashboardApp';
 import { RouteTransition } from './components/RouteTransition';
+import { OfflineBanner, UpdateBanner } from './components/PwaControls';
+import { registerPwaServiceWorker } from './lib/pwa';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 function AuthOrRedirect({ mode, onNavigate }) {
@@ -182,11 +185,15 @@ function App() {
 
   return (
     <>
+      <OfflineBanner />
       {renderPage()}
+      <UpdateBanner />
       <RouteTransition phase={transition.phase} targetTone={transition.targetTone} />
     </>
   );
 }
+
+registerPwaServiceWorker();
 
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(

@@ -4,6 +4,7 @@ import { QrCodeSvg } from './ProductVisual';
 import { ROLE_MODULES } from '../data/demoData';
 import { todayISO } from '../utils/format';
 import { workspaceApi } from '../../lib/workspaceApi';
+import { clearDraft, readDraft, saveDraft, useOnlineStatus } from '../../lib/pwa';
 import type {
   BusinessDataset,
   Customer,
@@ -51,6 +52,7 @@ export function ActionModals({
   onAddExpense,
   onAddTeamMember,
 }: Props) {
+  const isOnline = useOnlineStatus();
   const [err, setErr] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -181,6 +183,40 @@ export function ActionModals({
     ])
   );
 
+  // Preserve unsaved Invoice & Expense form drafts across offline/refresh interruptions
+  useEffect(() => {
+    if (kind === 'invoice') {
+      const saved = readDraft(`invoice_${dataset.business.id}`);
+      if (saved) {
+        if (saved.custId) setCustId(saved.custId);
+        if (saved.prodId) setProdId(saved.prodId);
+        if (saved.qty) setQty(saved.qty);
+        if (saved.invDiscount !== undefined) setInvDiscount(saved.invDiscount);
+        if (saved.invNotes !== undefined) setInvNotes(saved.invNotes);
+        if (saved.invDueDate) setInvDueDate(saved.invDueDate);
+      }
+    } else if (kind === 'expense') {
+      const saved = readDraft(`expense_${dataset.business.id}`);
+      if (saved) {
+        if (saved.expCat) setExpCat(saved.expCat);
+        if (saved.expVendor !== undefined) setExpVendor(saved.expVendor);
+        if (saved.expAmt) setExpAmt(saved.expAmt);
+        if (saved.expRef !== undefined) setExpRef(saved.expRef);
+        if (saved.expNote !== undefined) setExpNote(saved.expNote);
+      }
+    }
+  }, [kind, dataset.business.id]);
+
+  useEffect(() => {
+    if (kind !== 'invoice') return;
+    saveDraft(`invoice_${dataset.business.id}`, { custId, prodId, qty, invDiscount, invNotes, invDueDate });
+  }, [kind, dataset.business.id, custId, prodId, qty, invDiscount, invNotes, invDueDate]);
+
+  useEffect(() => {
+    if (kind !== 'expense') return;
+    saveDraft(`expense_${dataset.business.id}`, { expCat, expVendor, expAmt, expRef, expNote });
+  }, [kind, dataset.business.id, expCat, expVendor, expAmt, expRef, expNote]);
+
   // Team Member
   const [tName, setTName] = useState('');
   const [tEmail, setTEmail] = useState('');
@@ -238,6 +274,7 @@ export function ActionModals({
         status: invStatus,
         notes: invNotes.trim() || undefined,
       });
+      clearDraft(`invoice_${dataset.business.id}`);
       onClose();
       return;
     }
@@ -412,6 +449,7 @@ export function ActionModals({
         amount: Math.round(amt),
         status: expStatus,
       });
+      clearDraft(`expense_${dataset.business.id}`);
       onClose();
       return;
     }
@@ -920,12 +958,17 @@ export function ActionModals({
           )}
         </div>
 
+        {!isOnline && (
+          <div className="erp-field erp-field--full" role="status" style={{ fontSize: 12.5, padding: '8px 10px', borderRadius: 8, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e' }}>
+            You are offline. Your form draft is saved on this device — reconnect to post financial or inventory changes.
+          </div>
+        )}
         {err && <span className="erp-form-err" role="alert">{err}</span>}
 
         <div className="erp-modal__foot">
           <button type="button" className="erp-btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="erp-btn erp-btn--primary">
-            {kind === 'customer' && editingCustomer ? 'Save changes' : 'Save entry'}
+          <button type="submit" className="erp-btn erp-btn--primary" disabled={!isOnline}>
+            {!isOnline ? 'Reconnect to save' : kind === 'customer' && editingCustomer ? 'Save changes' : 'Save entry'}
           </button>
         </div>
       </form>

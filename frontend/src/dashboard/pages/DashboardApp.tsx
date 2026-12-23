@@ -9,6 +9,7 @@ import { PayrollView } from './PayrollView';
 import { WarehousesView } from './WarehousesView';
 import { AccountingView } from './AccountingView';
 import { LiveTeamPanel } from '../../pages/LiveTeamPanel';
+import { InstallPwaButton } from '../../components/PwaControls';
 import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../lib/workspaceApi';
 import { ALL_MODULES, INITIAL_DATASETS, ROLE_LABEL, ROLE_MODULES } from '../data/demoData';
@@ -199,6 +200,10 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
   const runLiveAction = async (fn: () => Promise<unknown>, successMsg: string) => {
     setApiError('');
     setApiNotice('');
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setApiError('You are offline. Financial postings and inventory updates require an internet connection — please reconnect and try again.');
+      return;
+    }
     try {
       await fn();
       await refreshLive(true);
@@ -334,6 +339,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
         </nav>
 
         <div className="erp-sidebar__foot" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <InstallPwaButton dark={theme === 'dark'} />
           <button
             type="button"
             className="erp-nav-item"
@@ -568,7 +574,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
         <main id="erp-main" tabIndex={-1} className="erp-content" key={`${session.businessId}-${activeModule}`}>
           {activeModule !== 'settings' && activeModule !== 'team' && activeModule !== 'payroll' && activeModule !== 'warehouses' && activeModule !== 'accounting' && (
             <form
-              className="erp-card"
+              className="erp-card erp-date-bar"
               aria-label="Filter by date range"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -576,16 +582,8 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                 setCustomEnd(draftTo);
                 setDateRange('custom');
               }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 10,
-                padding: '10px 14px',
-              }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div className="erp-date-bar__controls">
                 <span style={{ display: 'inline-flex', alignItems: 'center', color: '#0d9488' }}>
                   {DashIcon.calendar(16)}
                 </span>
@@ -625,7 +623,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                   </button>
                 )}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div className="erp-date-bar__exports">
                 <span style={{ fontSize: 12, color: '#64748b', marginRight: 4 }}>
                   Showing <strong style={{ color: '#0f172a' }}>{dateBounds.from || 'Start'}</strong> →{' '}
                   <strong style={{ color: '#0f172a' }}>{dateBounds.to || 'Today'}</strong>

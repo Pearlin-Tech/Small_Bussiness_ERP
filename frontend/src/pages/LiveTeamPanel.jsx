@@ -177,7 +177,8 @@ export function LiveTeamPanel({ currentUserId, currentRole }) {
             <div className="erp-skeleton" style={{ height: 34 }} />
           </div>
         ) : (
-          <div className="erp-table-wrap">
+          <>
+          <div className="erp-table-wrap erp-team-table">
             <table className="erp-table">
               <thead>
                 <tr>
@@ -233,6 +234,48 @@ export function LiveTeamPanel({ currentUserId, currentRole }) {
               </tbody>
             </table>
           </div>
+
+          <div className="erp-team-cards" aria-label="Team members list">
+            {members.map((m) => (
+              <div key={m.id} className="erp-team-card">
+                <div className="erp-team-card__top">
+                  <div style={{ minWidth: 0 }}>
+                    <strong>{m.name}</strong>
+                    <span className="erp-team-card__email">{m.email}</span>
+                  </div>
+                  <span className={`erp-badge ${statusBadge(m.status)}`}>{m.status}</span>
+                </div>
+                <div className="erp-team-card__meta">
+                  <span>{ROLE_LABELS[m.role] || m.role}</span>
+                  <span>{m.modules?.length || 0} modules</span>
+                </div>
+                <div className="erp-team-card__actions">
+                  <button type="button" className="erp-btn erp-btn--sm" onClick={() => handleResendReset(m.email)}>
+                    Reset email
+                  </button>
+                  {m.userId !== currentUserId && (
+                    m.status === 'SUSPENDED' ? (
+                      <button type="button" className="erp-btn erp-btn--sm" onClick={() => handleStatusToggle(m, 'ACTIVE')}>
+                        Reactivate
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="erp-btn erp-btn--sm erp-btn--danger"
+                        onClick={() => setConfirmTarget(m)}
+                      >
+                        Suspend
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            ))}
+            {!members.length && (
+              <div className="erp-empty-box"><span>No team members yet.</span></div>
+            )}
+          </div>
+          </>
         )}
       </section>
 

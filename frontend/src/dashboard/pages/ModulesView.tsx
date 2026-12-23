@@ -2948,7 +2948,7 @@ export function ModulesView({
             }}
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
           >
-            <div style={{ display: 'grid', gridTemplateColumns: isValidUpiId(payUpiDraft) ? '1fr auto' : '1fr', gap: 14, alignItems: 'start' }}>
+            <div className={`erp-upi-settings-grid${isValidUpiId(payUpiDraft) ? '' : ' erp-upi-settings-grid--single'}`}>
               <div className="erp-form-grid">
                 <div className="erp-field">
                   <label htmlFor="p-upi" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>

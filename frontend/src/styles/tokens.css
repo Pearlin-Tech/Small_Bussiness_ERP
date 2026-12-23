@@ -105,12 +105,19 @@
 
   /* Layout */
   --sb-container: 1260px;
-  --sb-gutter: clamp(20px, 4vw, 48px);
+  --sb-gutter: clamp(16px, 3.2vw, 32px);
+  --sb-touch-min: 44px;
 
   /* Motion */
   --sb-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --sb-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --sb-duration-fast: 180ms;
+  --sb-duration-fast: 160ms;
+  --sb-duration-dropdown: 180ms;
+  --sb-duration-dialog: 220ms;
+  --sb-duration-sidebar: 240ms;
+  --sb-duration-page: 180ms;
   --sb-duration-base: 260ms;
-  --sb-duration-enter: 580ms;
+  --sb-duration-kpi: 460ms;
+  --sb-duration-chart: 620ms;
+  --sb-duration-enter: 420ms;
 }

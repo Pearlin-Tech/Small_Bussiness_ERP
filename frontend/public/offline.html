@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090d" />
+  <title>Offline — Bizora</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+      background: #09090d;
+      color: #f4f4f6;
+      font: 400 15px/1.6 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .card {
+      width: min(440px, 100%);
+      padding: 32px 28px;
+      border-radius: 22px;
+      background: #14141b;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      text-align: center;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    }
+    .mark {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 18px;
+      border-radius: 15px;
+      background: #0e0e14;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      display: grid;
+      place-items: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      color: #fcd34d;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fbbf24;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(22px, 5vw, 26px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    p {
+      margin: 0 0 22px;
+      color: #a1a1aa;
+      font-size: 14.5px;
+    }
+    button {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 12px;
+      border: 0;
+      background: #f8fafc;
+      color: #09090d;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .note {
+      margin: 16px 0 0;
+      font-size: 12.5px;
+      color: #71717a;
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 28 28" width="28" height="28" fill="none">
+        <path d="M5.5 15.3C4.8 10.2 8.4 5.5 13.5 4.8C16.3 4.4 19 5.3 20.9 7.1L17.9 10.1C16.8 9.1 15.3 8.6 13.7 8.9C11 9.3 9.1 11.9 9.5 14.6L5.5 15.3Z" fill="#F8FAFC" />
+        <path d="M22.5 12.7C23.2 17.8 19.6 22.5 14.5 23.2C11.7 23.6 9 22.7 7.1 20.9L10.1 17.9C11.2 18.9 12.7 19.4 14.3 19.1C17 18.7 18.9 16.1 18.5 13.4L22.5 12.7Z" fill="#E2E5EE" fill-opacity="0.82" />
+        <rect x="11.1" y="11.1" width="5.8" height="5.8" rx="1.4" transform="rotate(45 14 14)" fill="#E6C98C" />
+      </svg>
+    </div>
+    <div class="pill"><span class="dot" aria-hidden="true"></span> You are offline</div>
+    <h1>No internet connection</h1>
+    <p>Bizora keeps financial postings, invoices, and inventory changes online so your ledger stays accurate across devices. Reconnect to continue.</p>
+    <button type="button" onclick="window.location.reload()">Try reconnecting</button>
+    <p class="note">Any unsaved form drafts on this device stay safe until you reconnect.</p>
+  </main>
+  <script>
+    window.addEventListener('online', function () {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>

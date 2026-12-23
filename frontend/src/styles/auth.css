@@ -748,3 +748,74 @@
   font-size: 14px;
   color: #8b8f8b;
 }
+
+/* Complete Mobile & Safe-Area Polish (320px → 1920px) */
+.pine-shell {
+  min-height: 100dvh;
+}
+
+@media (max-width: 980px) {
+  .pine-right {
+    min-height: 100dvh;
+    padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .pine-main {
+    padding-block: clamp(20px, 5vw, 40px);
+  }
+}
+
+@media (max-width: 480px) {
+  .pine-header {
+    gap: 10px;
+  }
+
+  .pine-back {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .pine-eye {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pine-input {
+    font-size: 16px;
+    min-height: 50px;
+    padding-inline: 14px;
+  }
+
+  .pine-btn {
+    min-height: 50px;
+    font-size: 15.5px;
+  }
+
+  .pine-formbox h1 {
+    font-size: clamp(28px, 8vw, 34px);
+  }
+
+  .pine-session > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pine-session strong {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .pine-brand {
+    font-size: 15px;
+    gap: 7px;
+  }
+
+  .pine-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

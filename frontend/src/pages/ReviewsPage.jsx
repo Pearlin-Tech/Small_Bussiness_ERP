@@ -62,7 +62,7 @@ export function ReviewsPage({ onNavigate }) {
     <div style={{ minHeight: '100vh', background: '#0b0d17', color: '#f8fafc', fontFamily: 'var(--font-sans)' }}>
       <Header onNavigate={onNavigate} scrolled={true} scrollProgress={0} />
 
-      <main style={{ maxWidth: 1120, margin: '0 auto', padding: '120px 24px 80px' }}>
+      <main style={{ maxWidth: 1120, margin: '0 auto', padding: 'clamp(92px, 12vw, 120px) clamp(16px, 4vw, 24px) 64px' }}>
         <div style={{ textAlign: 'center', marginBottom: 42 }}>
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#5eead4' }}>
             Customer Reviews
@@ -74,7 +74,7 @@ export function ReviewsPage({ onNavigate }) {
             Feedback from owners, managers, and teams running daily sales, inventory, and billing on Bizora.
           </p>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 18, padding: '12px 22px', borderRadius: 999, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '8px 16px', padding: '12px 20px', borderRadius: 24, maxWidth: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: 22, fontWeight: 800, color: '#ffffff' }}>{avg}</span>
               <span style={{ color: '#fbbf24', fontSize: 16, letterSpacing: 1 }}>★★★★★</span>
@@ -117,7 +117,7 @@ export function ReviewsPage({ onNavigate }) {
         {loading ? (
           <div style={{ textAlign: 'center', padding: 48, color: '#94a3b8' }}>Loading reviews…</div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 20 }}>
             {filtered.map((rev) => (
               <article
                 key={rev.id}

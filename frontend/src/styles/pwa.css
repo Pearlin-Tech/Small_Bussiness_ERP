@@ -1,0 +1,180 @@
+/*
+ * Bizora PWA Controls — Offline Indicator, Update Banner & Install Prompts
+ */
+
+.pwa-offline-bar {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #1c1917;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.pwa-offline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fbbf24;
+  flex-shrink: 0;
+}
+
+.pwa-update-toast {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 2950;
+  width: min(390px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #0f172a;
+  border: 1px solid rgba(45, 212, 191, 0.4);
+  color: #f8fafc;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+
+.pwa-update-toast strong {
+  display: block;
+  font-size: 14px;
+  color: #5eead4;
+}
+
+.pwa-update-toast p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.pwa-update-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.pwa-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.pwa-btn--primary {
+  background: #0d9488;
+  border-color: #14b8a6;
+  color: #ffffff;
+}
+
+.pwa-btn--primary:hover {
+  background: #0f766e;
+}
+
+.pwa-ios-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3100;
+  background: rgba(9, 9, 13, 0.68);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: end center;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+}
+
+.pwa-ios-sheet {
+  width: min(420px, 100%);
+  padding: 20px;
+  border-radius: 18px;
+  background: #14141b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f4f6;
+  font-family: var(--font-sans);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.pwa-ios-sheet h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.pwa-ios-sheet ol {
+  margin: 12px 0 18px;
+  padding-left: 20px;
+  list-style: decimal;
+  font-size: 14px;
+  color: #d4d4d8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pwa-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(13, 148, 136, 0.35);
+  background: rgba(13, 148, 136, 0.1);
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pwa-install-btn:hover {
+  background: rgba(13, 148, 136, 0.18);
+}
+
+.pwa-install-btn--dark {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+}
+
+@media (max-width: 640px) {
+  .pwa-update-toast {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  .pwa-btn {
+    min-height: 44px;
+    flex: 1 1 120px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-offline-bar,
+  .pwa-update-toast,
+  .pwa-ios-sheet {
+    transition: none !important;
+    animation: none !important;
+  }
+}

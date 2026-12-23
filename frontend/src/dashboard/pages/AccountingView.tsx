@@ -352,11 +352,11 @@ export function AccountingView({ business, isLive }: Props) {
               <div className="erp-field"><label htmlFor="je-memo">Memo *</label><input id="je-memo" className="erp-input" placeholder="e.g. Owner capital infusion" value={jeMemo} onChange={(e) => setJeMemo(e.target.value)} /></div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px 110px 36px', gap: 8, fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+              <div className="erp-je-row erp-je-head">
                 <span>Account</span><span>Debit (₹)</span><span>Credit (₹)</span><span />
               </div>
               {jeLines.map((ln, idx) => (
-                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 110px 110px 36px', gap: 8, alignItems: 'center' }}>
+                <div key={idx} className="erp-je-row">
                   <select
                     className="erp-input"
                     value={ln.accountId}

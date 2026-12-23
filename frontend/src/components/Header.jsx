@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BrandMark, IconArrowUpRight, IconMenu, IconX } from './Icons';
+import { InstallPwaButton } from './PwaControls';
 import { NAV_LINKS } from '../data/homepageData';
 
 export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
@@ -148,7 +149,7 @@ export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
                     <a
                       href={item.href}
                       className="mobile-drawer__link"
-                      onClick={handleAnchorClick}
+                      onClick={item.href.startsWith('/') ? (e) => handleRouteClick(e, item.href) : handleAnchorClick}
                     >
                       {item.label}
                     </a>
@@ -165,6 +166,7 @@ export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
               <span>Sign in to workspace</span>
               <IconArrowUpRight width={16} height={16} />
             </a>
+            <InstallPwaButton dark className="mobile-drawer__install" />
           </div>
         </div>
       )}

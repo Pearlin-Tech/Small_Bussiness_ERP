@@ -500,7 +500,7 @@ export function WarehousesView({ products, isLive, onStockChanged }: Props) {
                 </button>
               </div>
               {bomItems.map((it, idx) => (
-                <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 68px 28px', gap: 6, alignItems: 'center' }}>
+                <div key={idx} className="erp-bom-row">
                   <select
                     className="erp-input"
                     style={{ height: 34, fontSize: 12 }}

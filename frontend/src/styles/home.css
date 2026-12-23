@@ -3859,3 +3859,150 @@ div[id="faq"] {
 .rich-footer__cols h4 {
   color: #dfc088;
 }
+
+/* =========================================================
+ * Complete Responsive & Touch Polish (320px → 1920px)
+ * ========================================================= */
+.site-header {
+  padding-top: max(0px, env(safe-area-inset-top));
+}
+
+.mobile-drawer {
+  max-height: 100dvh;
+  overflow-y: auto;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 1024px) {
+  .site-header__inner {
+    max-width: calc(100vw - 24px);
+    padding-inline: 14px;
+  }
+
+  .hero-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-frame {
+    padding: clamp(28px, 6vw, 48px) clamp(16px, 4vw, 28px) 0;
+  }
+
+  .hero-title {
+    font-size: clamp(32px, 8.2vw, 48px);
+    line-height: 1.06;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(15px, 3.8vw, 17px);
+  }
+
+  .hero-actions > * {
+    flex: 1 1 200px;
+    justify-content: center;
+    min-height: 46px;
+  }
+
+  .ws-preview {
+    border-radius: 16px;
+  }
+
+  .ws-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .floating-cta {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    right: max(14px, env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 480px) {
+  .site-header__inner {
+    max-width: calc(100vw - 16px);
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .menu-toggle,
+  .drawer-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .nav-signin {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .ws-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-actions > * {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .sculpture-monolith,
+  .sculpture-orbit,
+  .sculpture-stack {
+    max-width: min(300px, calc(100vw - 40px));
+    height: auto;
+    min-height: 200px;
+  }
+
+  .mobile-drawer {
+    width: min(320px, 100vw);
+  }
+
+  .mobile-drawer__link,
+  .mobile-drawer__cta {
+    min-height: 46px;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand__text strong {
+    font-size: 14px;
+  }
+
+  .hero-title {
+    font-size: 29px;
+  }
+
+  .nav-signin svg {
+    display: none;
+  }
+}
+
+/* Disable decorative 3D hover tilt & heavy transforms on touch / coarse-pointer devices */
+@media (hover: none), (pointer: coarse) {
+  .sculpture-monolith,
+  .sculpture-orbit,
+  .sculpture-stack {
+    transform: none !important;
+    perspective: none;
+  }
+
+  .module-card:hover,
+  .stat-tile:hover,
+  .role-card:hover,
+  .report-card:hover {
+    transform: none;
+  }
+}
+
+/* Never hide content if JS reveal fails */
+@media (scripting: none) {
+  .reveal-block,
+  .reveal-block .stagger-child,
+  .split-word,
+  .scrub-word {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
