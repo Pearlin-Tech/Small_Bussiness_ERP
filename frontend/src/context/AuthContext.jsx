@@ -13,27 +13,46 @@ import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
 import { apiFetch, getStoredBusinessId, setStoredBusinessId } from '../lib/api';
 
 const AuthContext = createContext(null);
+const PROFILE_CACHE_KEY = 'bizora_profile_cache_v1';
+
+function readCachedProfile() {
+  try {
+    const raw = window.localStorage.getItem(PROFILE_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(data) {
+  try {
+    if (data) window.localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(data));
+    else window.localStorage.removeItem(PROFILE_CACHE_KEY);
+  } catch {}
+}
 
 export function AuthProvider({ children }) {
   const [fbUser, setFbUser] = useState(null);
-  const [profile, setProfile] = useState(null); // response from GET /api/me
+  const [profile, setProfile] = useState(() => readCachedProfile()); // instant load from cache
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState('');
 
-  const loadProfile = useCallback(async ({ forceRefreshToken = false, businessId } = {}) => {
+  const loadProfile = useCallback(async ({ forceRefreshToken = false, businessId, silent = false } = {}) => {
     if (!auth?.currentUser) {
       setProfile(null);
+      writeCachedProfile(null);
       setProfileError('');
       return null;
     }
     if (!auth.currentUser.emailVerified) {
       setProfile(null);
+      writeCachedProfile(null);
       setProfileError('');
       return null;
     }
 
-    setProfileLoading(true);
+    if (!silent) setProfileLoading(true);
     setProfileError('');
     try {
       const data = await apiFetch('/api/me', { forceRefreshToken, businessId });
@@ -41,10 +60,15 @@ export function AuthProvider({ children }) {
         setStoredBusinessId(data.activeMembership.businessId);
       }
       setProfile(data);
+      writeCachedProfile(data);
       return data;
     } catch (err) {
+      // Only clear profile if server explicitly rejects auth/token
+      if (err.status === 401 || err.status === 403) {
+        setProfile(null);
+        writeCachedProfile(null);
+      }
       setProfileError(err.message || 'Could not load your business account.');
-      setProfile(null);
       return null;
     } finally {
       setProfileLoading(false);
@@ -60,9 +84,11 @@ export function AuthProvider({ children }) {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFbUser(user);
       if (user && user.emailVerified) {
-        await loadProfile();
+        // Revalidate silently if we already have a cached profile so UX is instant
+        await loadProfile({ silent: Boolean(readCachedProfile()) });
       } else {
         setProfile(null);
+        writeCachedProfile(null);
         setProfileError('');
       }
       setAuthReady(true);
@@ -143,6 +169,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(async () => {
     setStoredBusinessId('');
+    writeCachedProfile(null);
     setProfile(null);
     setProfileError('');
     if (auth) await firebaseSignOut(auth);

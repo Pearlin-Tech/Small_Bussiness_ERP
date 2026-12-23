@@ -602,7 +602,7 @@ export function HomePage({ onNavigate }) {
                 </span>
               </a>
               <p className="rich-footer__note">
-                Stage 1 of 3 · Public homepage prototype. Sample figures shown across previews are illustrative only and not live business data.
+                Calm, multi-business ERP for everyday sales, inventory, purchasing, billing, payments, and expenses. Sample figures shown across previews are illustrative.
               </p>
 
               <div className="rich-footer__cols">
@@ -620,7 +620,7 @@ export function HomePage({ onNavigate }) {
                   <ul>
                     <li><a href="#roles">Administrator</a></li>
                     <li><a href="#roles">Staff Operations</a></li>
-                    <li><a href="/login" onClick={(event) => handleRouteClick(event, '/login')}>Sign-in preview</a></li>
+                    <li><a href="/login" onClick={(event) => handleRouteClick(event, '/login')}>Sign in</a></li>
                     <li><a href="/register" onClick={(event) => handleRouteClick(event, '/register')}>Register business</a></li>
                     <li><a href="#faq">Scope FAQ</a></li>
                   </ul>
@@ -639,12 +639,12 @@ export function HomePage({ onNavigate }) {
 
             <div className="rich-footer__cta-card has-spotlight">
               <PrismStack3D />
-              <h3>Ready for Stage 2 &amp; Stage 3?</h3>
+              <h3>Ready to run your business?</h3>
               <p>
-                Review the planned sign-in flow and upcoming management workspace with TypeScript and Tailwind CSS.
+                Sign in to your workspace or register a new business in minutes with Firebase security and PostgreSQL storage.
               </p>
               <SplitButton
-                label="Go to sign-in preview"
+                label="Open Bizora"
                 href="/login"
                 onNavigate={onNavigate}
                 variant="primary"
@@ -653,8 +653,8 @@ export function HomePage({ onNavigate }) {
           </div>
 
           <div className="rich-footer__bottom">
-            <span>Bizora · Business Operations · Stage 1</span>
-            <span>Proposed defaults: INR · Asia/Kolkata · 15-day terms · Threshold 5</span>
+            <span>Bizora · Business Operations</span>
+            <span>Defaults: INR · Asia/Kolkata · 15-day terms · Threshold 5</span>
           </div>
         </div>
       </footer>

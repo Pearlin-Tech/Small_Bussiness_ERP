@@ -258,7 +258,19 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
           })}
         </nav>
 
-        <div className="erp-sidebar__foot">
+        <div className="erp-sidebar__foot" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <button
+            type="button"
+            className="erp-nav-item"
+            style={{ padding: '7px 10px', fontSize: 12.5 }}
+            onClick={() => onNavigate('/')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+            <span className="erp-nav-text">Back to homepage</span>
+          </button>
           <span className="erp-demo-chip">{isLive ? 'Live PostgreSQL' : 'Demo Data'} · {ROLE_LABEL[session.role]}</span>
         </div>
       </aside>
@@ -422,6 +434,20 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                     </>
                   )}
                   <div style={{ borderTop: '1px solid #e2e8f0', marginTop: 6, paddingTop: 6 }}>
+                    <button
+                      type="button"
+                      className="erp-menu-btn"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        onNavigate('/');
+                      }}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                        <polyline points="9 22 9 12 15 12 15 22" />
+                      </svg>
+                      Go to homepage
+                    </button>
                     <button
                       type="button"
                       className="erp-menu-btn erp-menu-btn--danger"

@@ -4,7 +4,7 @@ const BUSINESS_STORAGE_KEY = 'bizora_active_business_id';
 
 export function getStoredBusinessId() {
   try {
-    return window.sessionStorage.getItem(BUSINESS_STORAGE_KEY) || '';
+    return window.localStorage.getItem(BUSINESS_STORAGE_KEY) || '';
   } catch {
     return '';
   }
@@ -12,8 +12,8 @@ export function getStoredBusinessId() {
 
 export function setStoredBusinessId(id) {
   try {
-    if (id) window.sessionStorage.setItem(BUSINESS_STORAGE_KEY, id);
-    else window.sessionStorage.removeItem(BUSINESS_STORAGE_KEY);
+    if (id) window.localStorage.setItem(BUSINESS_STORAGE_KEY, id);
+    else window.localStorage.removeItem(BUSINESS_STORAGE_KEY);
   } catch {}
 }
 

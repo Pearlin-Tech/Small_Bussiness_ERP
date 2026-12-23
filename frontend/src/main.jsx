@@ -12,6 +12,16 @@ import { DashboardApp } from './dashboard/pages/DashboardApp';
 import { RouteTransition } from './components/RouteTransition';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
+function AuthOrRedirect({ mode, onNavigate }) {
+  const { fbUser, authReady } = useAuth();
+  useEffect(() => {
+    if (authReady && fbUser && fbUser.emailVerified && (mode === 'login' || mode === 'register')) {
+      onNavigate('/app');
+    }
+  }, [authReady, fbUser, mode, onNavigate]);
+  return <AuthPage mode={mode} onNavigate={onNavigate} />;
+}
+
 const AUTH_PATHS = new Set(['/login', '/register', '/reset-password']);
 
 function isAuthPath(path) {
@@ -155,10 +165,10 @@ function App() {
       return <ProtectedWorkspace onNavigate={navigate} />;
     }
     if (pathname === '/login') {
-      return <AuthPage mode="login" onNavigate={navigate} />;
+      return <AuthOrRedirect mode="login" onNavigate={navigate} />;
     }
     if (pathname === '/register') {
-      return <AuthPage mode="register" onNavigate={navigate} />;
+      return <AuthOrRedirect mode="register" onNavigate={navigate} />;
     }
     if (pathname === '/reset-password') {
       return <AuthPage mode="reset-password" onNavigate={navigate} />;
