@@ -52,6 +52,8 @@ enum PaymentMethod {
   BANK_TRANSFER
   CASH
   CARD
+  CHEQUE
+  OTHER
 }
 
 enum PaymentStatus {
@@ -62,6 +64,14 @@ enum PaymentStatus {
 enum ExpenseStatus {
   DRAFT
   POSTED
+}
+
+enum InventoryMovementType {
+  PURCHASE_RECEIPT
+  SALES_ISSUE
+  MANUAL_ADJUSTMENT
+  RETURN
+  CORRECTION
 }
 
 model User {
@@ -82,15 +92,29 @@ model Business {
   name           String
   city           String               @default("Ahmedabad")
   address        String?
-  phone          String?
-  gstin          String?
-  currency       String               @default("INR")
+  phone                    String?
+  gstin                    String?
+  logoUrl                  String?
+  currency                 String               @default("INR")
   timezone       String               @default("Asia/Kolkata")
-  invoicePrefix  String               @default("INV-26")
-  poPrefix       String               @default("PO-26")
-  defaultTaxRate Int                  @default(18)
-  paymentTerms   String               @default("Net 15")
-  createdAt      DateTime             @default(now())
+  invoicePrefix            String               @default("INV-26")
+  invoiceNextNumber        Int                  @default(1)
+  invoiceFooter            String?
+  poPrefix                 String               @default("PO-26")
+  defaultTaxRate           Int                  @default(18)
+  taxLabel                 String               @default("GST")
+  paymentTerms             String               @default("Net 15")
+  defaultLowStockThreshold Int                  @default(5)
+  allowNegativeStock       Boolean              @default(false)
+  upiId                    String?
+  bankName                 String?
+  bankAccountName          String?
+  bankAccountNo            String?
+  bankIfsc                 String?
+  razorpayKeyId            String?              // Publishable Key ID only (secret lives in backend env)
+  autoPayQrOnInvoice       Boolean              @default(true)
+  autoMarkPaidOnWebhook    Boolean              @default(false)
+  createdAt                DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
   memberships    BusinessMembership[]
@@ -145,7 +169,10 @@ model Customer {
   contact        String
   phone          String?
   email          String?
+  address        String?
   city           String?
+  gstin          String?
+  notes          String?
   creditLimitP   Int       @default(0) // paise
   openingBalP    Int       @default(0) // paise
   archived       Boolean   @default(false)
@@ -154,8 +181,10 @@ model Customer {
 
   business       Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
   invoices       Invoice[]
+  payments       Payment[]
 
   @@index([businessId])
+  @@index([businessId, archived])
 }
 
 model Supplier {
@@ -165,7 +194,10 @@ model Supplier {
   contact      String
   phone        String?
   email        String?
+  address      String?
   city         String?
+  gstin        String?
+  notes        String?
   paymentTerms String          @default("Net 30")
   openingBalP  Int             @default(0) // paise
   archived     Boolean         @default(false)
@@ -174,8 +206,10 @@ model Supplier {
 
   business     Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
   purchases    PurchaseOrder[]
+  payments     Payment[]
 
   @@index([businessId])
+  @@index([businessId, archived])
 }
 
 model Product {
@@ -189,7 +223,7 @@ model Product {
   costPriceP  Int                 // paise
   taxRate     Int                 @default(18)
   stock       Int                 @default(0)
-  threshold   Int                 @default(10)
+  threshold   Int                 @default(5)
   imageUrl    String?
   qrCode      String?
   active      Boolean             @default(true)
@@ -206,19 +240,28 @@ model Product {
 }
 
 model InventoryMovement {
-  id         String   @id @default(cuid())
-  businessId String
-  productId  String
-  delta      Int
-  reason     String
-  refType    String?  // INVOICE | PURCHASE | ADJUSTMENT
-  refId      String?
-  createdAt  DateTime @default(now())
+  id               String                @id @default(cuid())
+  businessId       String
+  productId        String
+  warehouseId      String?
+  warehouseName    String?
+  type             InventoryMovementType @default(MANUAL_ADJUSTMENT)
+  delta            Int
+  balanceAfter     Int?
+  reason           String
+  refType          String?               // INVOICE | PURCHASE | ADJUSTMENT | RETURN | CORRECTION
+  refId            String?
+  userId           String?
+  userName         String?
+  negativeOverride Boolean               @default(false)
+  createdAt        DateTime              @default(now())
 
   business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([businessId, productId])
+  @@index([businessId, type])
+  @@index([businessId, createdAt])
 }
 
 model PurchaseOrder {
@@ -226,12 +269,19 @@ model PurchaseOrder {
   businessId   String
   number       String
   supplierId   String
+  supplierRef  String?
   date         DateTime            @default(now())
+  subtotalP    Int                 @default(0) // paise
+  discountP    Int                 @default(0) // paise
+  taxP         Int                 @default(0) // paise
   totalP       Int                 // paise
   paidAmountP  Int                 @default(0) // paise
-  status       PurchaseStatus      @default(ORDERED)
-  summary      String?
-  createdAt    DateTime            @default(now())
+  status        PurchaseStatus      @default(ORDERED)
+  summary       String?
+  notes         String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 
   business     Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -250,6 +300,7 @@ model PurchaseOrderItem {
   orderedQty  Int
   receivedQty Int           @default(0)
   unitCostP   Int           // paise
+  discountP   Int           @default(0) // paise
   taxRate     Int           @default(18)
 
   purchase    PurchaseOrder @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
@@ -267,9 +318,14 @@ model Invoice {
   discountP   Int           @default(0) // paise
   taxP        Int           // paise
   totalP      Int           // paise
-  paidAmountP Int           @default(0) // paise
-  status      InvoiceStatus @default(DRAFT)
-  createdAt   DateTime      @default(now())
+  paidAmountP  Int           @default(0) // paise
+  status       InvoiceStatus @default(DRAFT)
+  notes          String?
+  cancelReason   String?
+  idempotencyKey String?
+  createdById    String?
+  createdByName  String?
+  createdAt      DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
   business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -278,6 +334,7 @@ model Invoice {
   allocations PaymentAllocation[]
 
   @@unique([businessId, number])
+  @@unique([businessId, idempotencyKey])
   @@index([businessId])
 }
 
@@ -288,6 +345,7 @@ model InvoiceItem {
   name       String
   qty        Int
   unitPriceP Int     // paise
+  discountP  Int     @default(0) // paise
   taxRate    Int     @default(18)
 
   invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
@@ -295,38 +353,57 @@ model InvoiceItem {
 }
 
 model Payment {
-  id         String        @id @default(cuid())
-  businessId String
-  ref        String
+  id          String              @id @default(cuid())
+  businessId  String
+  customerId  String?
+  supplierId  String?
+  ref         String
   date       DateTime      @default(now())
   partyName  String
   type       PaymentType
   method     PaymentMethod
-  amountP    Int           // paise
-  allocation String? // Legacy display note
-  status     PaymentStatus @default(COMPLETED)
+  amountP       Int           // paise
+  allocation    String? // Legacy display note
+  reference     String?
+  notes         String?
+  reverseReason  String?
+  reversedAt     DateTime?
+  idempotencyKey String?
+  createdById    String?
+  createdByName  String?
+  status         PaymentStatus @default(COMPLETED)
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
 
-  business   Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business    Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer    Customer?           @relation(fields: [customerId], references: [id])
+  supplier    Supplier?           @relation(fields: [supplierId], references: [id])
   allocations PaymentAllocation[]
 
   @@unique([businessId, ref])
+  @@unique([businessId, idempotencyKey])
   @@index([businessId])
+  @@index([businessId, customerId])
+  @@index([businessId, supplierId])
 }
 
 model Expense {
-  id         String        @id @default(cuid())
-  businessId String
-  number     String
-  date       DateTime      @default(now())
-  category   String
-  vendor     String
-  note       String?
-  amountP    Int           // paise
-  status     ExpenseStatus @default(DRAFT)
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  id            String        @id @default(cuid())
+  businessId    String
+  number        String
+  date          DateTime      @default(now())
+  category      String
+  vendor        String
+  method        String        @default("Bank Transfer")
+  reference     String?
+  note          String?
+  attachmentUrl String?
+  amountP       Int           // paise
+  status        ExpenseStatus @default(DRAFT)
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   business   Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
@@ -367,4 +444,222 @@ model PaymentAllocation {
   @@index([paymentId])
   @@index([invoiceId])
   @@index([purchaseId])
+}
+
+model Feedback {
+  id           String   @id @default(cuid())
+  businessId   String
+  businessName String
+  userId       String
+  userName     String
+  userEmail    String
+  kind         String   // REVIEW | COMPLAINT
+  rating       Int?     // 1..5 for reviews
+  subject      String?
+  message      String
+  createdAt    DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@index([businessId])
+}
+
+model Employee {
+  id           String       @id @default(cuid())
+  businessId   String
+  userId       String?      // Links directly to User / Team Member when invited
+  name         String
+  email        String?
+  phone        String?
+  roleTitle    String
+  department   String       @default("Operations")
+  baseSalaryP  Int          @default(0) // monthly paise
+  allowanceP   Int          @default(0) // monthly paise
+  deductionP   Int          @default(0) // monthly paise
+  active       Boolean      @default(true)
+  joinedAt     DateTime     @default(now())
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  attendance   Attendance[]
+  slips        PayrollSlip[]
+
+  @@unique([businessId, userId])
+  @@index([businessId])
+}
+
+model Attendance {
+  id         String   @id @default(cuid())
+  businessId String
+  employeeId String
+  date       String   // YYYY-MM-DD
+  status     String   @default("PRESENT") // PRESENT | ABSENT | HALF_DAY | LEAVE
+  note       String?
+  createdAt  DateTime @default(now())
+
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@index([businessId, date])
+}
+
+model PayrollRun {
+  id            String        @id @default(cuid())
+  businessId    String
+  month         String        // YYYY-MM
+  totalGrossP   Int           @default(0)
+  totalDeductP  Int           @default(0)
+  totalNetP     Int           @default(0)
+  status        String        @default("DRAFT") // DRAFT | POSTED
+  expenseId     String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  slips         PayrollSlip[]
+
+  @@unique([businessId, month])
+  @@index([businessId])
+}
+
+model PayrollSlip {
+  id           String     @id @default(cuid())
+  payrollRunId String
+  employeeId   String
+  employeeName String
+  roleTitle    String
+  presentDays  Int        @default(26)
+  halfDays     Int        @default(0)
+  absentDays   Int        @default(0)
+  leaveDays    Int        @default(0)
+  grossP       Int        @default(0)
+  deductionP   Int        @default(0)
+  netP         Int        @default(0)
+
+  payrollRun   PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee     Employee   @relation(fields: [employeeId], references: [id])
+
+  @@index([payrollRunId])
+}
+
+model Warehouse {
+  id         String           @id @default(cuid())
+  businessId String
+  code       String
+  name       String
+  city       String?
+  address    String?
+  isDefault  Boolean          @default(false)
+  active     Boolean          @default(true)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  stocks     WarehouseStock[]
+  batches    ProductBatch[]
+
+  @@unique([businessId, code])
+  @@index([businessId])
+}
+
+model WarehouseStock {
+  id          String    @id @default(cuid())
+  businessId  String
+  warehouseId String
+  productId   String
+  quantity    Int       @default(0)
+  updatedAt   DateTime  @updatedAt
+
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, productId])
+  @@index([businessId, productId])
+}
+
+model ProductBatch {
+  id          String    @id @default(cuid())
+  businessId  String
+  warehouseId String
+  productId   String
+  batchNo     String
+  expiryDate  DateTime?
+  quantity    Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, productId])
+  @@index([businessId, expiryDate])
+}
+
+model BomRecipe {
+  id                String    @id @default(cuid())
+  businessId        String
+  name              String
+  finishedProductId String
+  yieldQty          Int       @default(1)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  items             BomItem[]
+
+  @@index([businessId])
+}
+
+model BomItem {
+  id           String    @id @default(cuid())
+  recipeId     String
+  rawProductId String
+  qtyRequired  Int       @default(1)
+
+  recipe       BomRecipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
+}
+
+model Account {
+  id         String        @id @default(cuid())
+  businessId String
+  code       String
+  name       String
+  type       String        // ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
+  isSystem   Boolean       @default(false)
+  active     Boolean       @default(true)
+  createdAt  DateTime      @default(now())
+
+  lines      JournalLine[]
+
+  @@unique([businessId, code])
+  @@index([businessId])
+}
+
+model JournalEntry {
+  id            String        @id @default(cuid())
+  businessId    String
+  number        String
+  date          DateTime      @default(now())
+  memo          String
+  refType       String        @default("MANUAL") // MANUAL | INVOICE | PAYMENT | PURCHASE | EXPENSE
+  refId         String?
+  createdById   String?
+  createdByName String?
+  createdAt     DateTime      @default(now())
+
+  lines         JournalLine[]
+
+  @@unique([businessId, number])
+  @@index([businessId, date])
+}
+
+model JournalLine {
+  id        String       @id @default(cuid())
+  entryId   String
+  accountId String
+  debitP    Int          @default(0) // paise
+  creditP   Int          @default(0) // paise
+
+  entry     JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account   Account      @relation(fields: [accountId], references: [id])
+
+  @@index([entryId])
+  @@index([accountId])
 }
