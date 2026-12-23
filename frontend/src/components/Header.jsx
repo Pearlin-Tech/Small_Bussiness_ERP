@@ -66,7 +66,11 @@ export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
             <ul className="desktop-nav__list">
               {NAV_LINKS.map((item) => (
                 <li key={item.href}>
-                  <a href={item.href} className="desktop-nav__link">
+                  <a
+                    href={item.href}
+                    className="desktop-nav__link"
+                    onClick={item.href.startsWith('/') ? (e) => handleRouteClick(e, item.href) : undefined}
+                  >
                     {item.label}
                   </a>
                 </li>

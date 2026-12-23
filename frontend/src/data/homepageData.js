@@ -15,6 +15,7 @@ export const NAV_LINKS = [
   { label: 'Modules', href: '#modules' },
   { label: 'Roles', href: '#roles' },
   { label: 'Reports', href: '#reports' },
+  { label: 'Reviews', href: '/reviews' },
 ];
 
 export const STANDARDS_ITEMS = [
@@ -640,52 +641,52 @@ export const STAT_TILES = [
 
 export const FAQ_ITEMS = [
   {
-    id: 'faq-scope',
-    question: 'What is included in this Bizora MVP?',
+    id: 'faq-modules',
+    question: 'What can I manage inside Bizora?',
     answer:
-      'Ten connected modules: Dashboard, Customer Management, Product & Inventory, Sales & Invoicing, Supplier Management, Purchases & Receiving, Payments & Ledger Views, Expenses, Reports & Exports (six CSV reports), and Settings & Master Data.',
+      'Everything for daily business operations: Dashboard analytics, Customers, Suppliers, Products, Inventory with low-stock alerts, Purchases & Receiving, Sales & Invoicing (with printable A4 PDFs), Payments & Ledgers, Expenses, CSV Reports, and Team Management.',
   },
   {
-    id: 'faq-excluded',
-    question: 'Which features are intentionally excluded from the MVP?',
+    id: 'faq-multi',
+    question: 'Can I register my business and invite my team?',
     answer:
-      'Payroll & HR, manufacturing/BOM, multi-warehouse stock, statutory tax filing, payment gateways, and native mobile apps are excluded to keep the system focused and maintainable.',
+      'Yes. Register your business from the sign-in page, then invite Managers, Sales Staff, or Purchasing Staff from Team Members. You can also switch between multiple businesses from the header if your account belongs to more than one.',
   },
   {
     id: 'faq-roles',
-    question: 'How do Administrator and Staff permissions work?',
+    question: 'How do roles and permissions work?',
     answer:
-      'Administrator maps to the business owner with full access to Settings, master data, user management, transactions, and audit history. Staff see only permitted operational modules assigned by an Administrator.',
+      'Business Owners have full access including Settings, taxes, master data, and Team Members. Managers, Sales Staff, and Purchasing Staff see only the modules and actions assigned to their role.',
   },
   {
     id: 'faq-stock',
     question: 'When does inventory actually increase or decrease?',
     answer:
-      'Draft purchases and draft invoices never alter stock. Confirmed goods receipts increase stock, issued sales invoices decrease stock, and negative stock is blocked by default unless configured otherwise.',
+      'Draft invoices and draft purchase orders never change stock. Stock increases only when you confirm received quantities on a purchase order, and decreases when you finalize an invoice. Negative stock is blocked by default and auditable if enabled in Settings.',
   },
   {
-    id: 'faq-defaults',
-    question: 'What are the proposed currency, timezone, and billing defaults?',
+    id: 'faq-pdf',
+    question: 'Can I customize my invoices and download PDFs?',
     answer:
-      'INR (₹), Asia/Kolkata timezone, 15-day default payment terms, tax-exclusive prices, single stock location, and a reorder threshold of 5 units. Monetary amounts will persist in integer paise when connected to MongoDB.',
+      'Yes. Upload your business logo, configure your invoice prefix, starting number, tax label, payment terms, and footer note in Settings. Every invoice generates a clean, single-page A4 Tax Invoice PDF ready to print or save.',
   },
   {
-    id: 'faq-data',
-    question: 'Is the data shown on this homepage live business data?',
+    id: 'faq-currency',
+    question: 'Which currencies, tax labels, and themes are supported?',
     answer:
-      'No. Every rupee figure, invoice ID, SKU count, and monthly bar on this public preview is clearly labeled illustrative sample data. Real persistence connects in later backend integration stages.',
+      'Bizora defaults to INR (₹) and Asia/Kolkata with GST, and lets you configure USD, EUR, or GBP, custom timezones, tax labels (GST/VAT), and switch cleanly between Light mode and Dark mode in Settings.',
   },
   {
-    id: 'faq-auth',
-    question: 'Can visitors create their own accounts publicly?',
+    id: 'faq-exports',
+    question: 'Can I filter records by date and export reports?',
     answer:
-      'No. Public self-registration is excluded from the MVP scope. Administrators create and manage Staff accounts inside Settings, and password resets are administrator-assisted.',
+      'Yes. Every operational tab includes a From → To date filter and pagination for large datasets. Reports export formula-safe CSV files for Sales, Purchases, Inventory, Receivables, Payables, and Expenses.',
   },
   {
-    id: 'faq-stages',
-    question: 'What comes after this public homepage?',
+    id: 'faq-support',
+    question: 'How do I report an issue or share a review?',
     answer:
-      'Stage 2 introduces authentication (/login, expired-session handling, and administrator-assisted password reset). Stage 3 builds the full management workspace with an incremental TypeScript and Tailwind CSS v4 migration plan.',
+      'Sign in and open Settings → Feedback & support. Public reviews appear in the Reviews section above, while reported issues are saved and forwarded to our support team.',
   },
 ];
 

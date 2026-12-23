@@ -29,6 +29,11 @@ export function LiveTeamPanel({ currentUserId, currentRole }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('SALES');
+  const [addToPayroll, setAddToPayroll] = useState(true);
+  const [department, setDepartment] = useState('Sales');
+  const [baseSalary, setBaseSalary] = useState('');
+  const [allowance, setAllowance] = useState('');
+  const [deduction, setDeduction] = useState('');
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState('');
 
@@ -80,19 +85,33 @@ export function LiveTeamPanel({ currentUserId, currentRole }) {
     try {
       const res = await apiFetch('/api/team/invite', {
         method: 'POST',
-        body: { name: name.trim(), email: email.trim(), role },
+        body: {
+          name: name.trim(),
+          email: email.trim(),
+          role,
+          addToPayroll,
+          department: department.trim() || undefined,
+          baseSalary: baseSalary.trim() === '' ? undefined : Math.max(0, Number(baseSalary) || 0),
+          allowance: allowance.trim() === '' ? undefined : Math.max(0, Number(allowance) || 0),
+          deduction: deduction.trim() === '' ? undefined : Math.max(0, Number(deduction) || 0),
+        },
       });
 
       if (res.shouldSendPasswordSetup) {
         await sendPasswordReset(email.trim());
-        setNotice(`Invited ${name.trim()} and sent a Firebase password setup email to ${email.trim()}.`);
+        setNotice(`Invited ${name.trim()} and sent a password setup email to ${email.trim()}.${addToPayroll ? ' Linked to HR & Payroll.' : ''}`);
       } else {
-        setNotice(`Added ${name.trim()} (${email.trim()}) to this business.`);
+        setNotice(`Added ${name.trim()} (${email.trim()}) to this business.${addToPayroll ? ' Linked to HR & Payroll.' : ''}`);
       }
 
       setName('');
       setEmail('');
       setRole('SALES');
+      setAddToPayroll(true);
+      setDepartment('Sales');
+      setBaseSalary('');
+      setAllowance('');
+      setDeduction('');
       setInviteOpen(false);
       await loadMembers();
     } catch (err) {
@@ -133,7 +152,7 @@ export function LiveTeamPanel({ currentUserId, currentRole }) {
       <div className="erp-page-head">
         <div>
           <h1>Team Members</h1>
-          <p>Live PostgreSQL members — invite employees, change roles, send password setup, or suspend access.</p>
+          <p>Invite employees, assign roles, configure HR &amp; Payroll salary details, or manage access.</p>
         </div>
         <button type="button" className="erp-btn erp-btn--primary" onClick={() => { setFormErr(''); setInviteOpen(true); }}>
           {DashIcon.plus(15)} Invite employee
@@ -237,12 +256,47 @@ export function LiveTeamPanel({ currentUserId, currentRole }) {
               </div>
               <div className="erp-field erp-field--full">
                 <label htmlFor="inv-role">Role</label>
-                <select id="inv-role" className="erp-input" value={role} onChange={(e) => setRole(e.target.value)}>
+                <select
+                  id="inv-role"
+                  className="erp-input"
+                  value={role}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setRole(next);
+                    setDepartment(next === 'SALES' ? 'Sales' : next === 'PURCHASING' ? 'Operations' : 'Management');
+                  }}
+                >
                   <option value="MANAGER">Manager</option>
                   <option value="SALES">Sales Staff</option>
                   <option value="PURCHASING">Purchasing Staff</option>
                 </select>
               </div>
+              <div className="erp-field erp-field--full" style={{ paddingTop: 6, borderTop: '1px solid #f1f5f9' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', textTransform: 'none', letterSpacing: 0 }}>
+                  <input type="checkbox" checked={addToPayroll} onChange={(e) => setAddToPayroll(e.target.checked)} />
+                  <span>Also create HR &amp; Payroll record for this employee</span>
+                </label>
+              </div>
+              {addToPayroll && (
+                <>
+                  <div className="erp-field">
+                    <label htmlFor="inv-dept">Department</label>
+                    <input id="inv-dept" className="erp-input" value={department} onChange={(e) => setDepartment(e.target.value)} placeholder="Sales / Operations" />
+                  </div>
+                  <div className="erp-field">
+                    <label htmlFor="inv-base">Base salary (₹/mo)</label>
+                    <input id="inv-base" type="number" min="0" className="erp-input" value={baseSalary} onChange={(e) => setBaseSalary(e.target.value)} placeholder="Optional — set now or later" />
+                  </div>
+                  <div className="erp-field">
+                    <label htmlFor="inv-allow">Allowance (₹/mo)</label>
+                    <input id="inv-allow" type="number" min="0" className="erp-input" value={allowance} onChange={(e) => setAllowance(e.target.value)} placeholder="0" />
+                  </div>
+                  <div className="erp-field">
+                    <label htmlFor="inv-ded">Fixed deduction (₹/mo)</label>
+                    <input id="inv-ded" type="number" min="0" className="erp-input" value={deduction} onChange={(e) => setDeduction(e.target.value)} placeholder="0" />
+                  </div>
+                </>
+              )}
             </div>
             {formErr && <span className="erp-form-err" role="alert">{formErr}</span>}
             <div className="erp-modal__foot">

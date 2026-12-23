@@ -6,6 +6,7 @@ import './styles/home.css';
 import './styles/auth.css';
 import './styles/dashboard.css';
 import { HomePage } from './pages/HomePage';
+import { ReviewsPage } from './pages/ReviewsPage';
 import { AuthPage } from './pages/AuthPage';
 import { SetupBusinessScreen, SuspendedScreen, VerifyEmailScreen } from './pages/OnboardingScreens';
 import { DashboardApp } from './dashboard/pages/DashboardApp';
@@ -163,6 +164,9 @@ function App() {
   const renderPage = () => {
     if (pathname === '/app' || pathname.startsWith('/app/')) {
       return <ProtectedWorkspace onNavigate={navigate} />;
+    }
+    if (pathname === '/reviews') {
+      return <ReviewsPage onNavigate={navigate} />;
     }
     if (pathname === '/login') {
       return <AuthOrRedirect mode="login" onNavigate={navigate} />;

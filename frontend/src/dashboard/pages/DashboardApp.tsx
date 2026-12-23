@@ -5,15 +5,20 @@ import { DashIcon, ModuleIcon } from '../components/IconsDash';
 import { ActionModals } from '../components/ActionModals';
 import { DashboardOverview } from './DashboardOverview';
 import { ModulesView } from './ModulesView';
+import { PayrollView } from './PayrollView';
+import { WarehousesView } from './WarehousesView';
+import { AccountingView } from './AccountingView';
 import { LiveTeamPanel } from '../../pages/LiveTeamPanel';
 import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../lib/workspaceApi';
 import { ALL_MODULES, INITIAL_DATASETS, ROLE_LABEL, ROLE_MODULES } from '../data/demoData';
 import { getInitials } from '../utils/format';
+import { exportModuleData } from '../utils/exportDataset';
 import type {
   Business,
   BusinessDataset,
   BusinessId,
+  Customer,
   DateRangeKey,
   ModuleId,
   QuickActionKind,
@@ -66,14 +71,40 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dateRange, setDateRange] = useState<DateRangeKey>('month');
   const [customStart, setCustomStart] = useState('2026-12-01');
+  const [customEnd, setCustomEnd] = useState('2026-12-31');
+  const [draftFrom, setDraftFrom] = useState('2026-12-01');
+  const [draftTo, setDraftTo] = useState('2026-12-31');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [actionModal, setActionModal] = useState<QuickActionKind>(null);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [liveDataset, setLiveDataset] = useState<BusinessDataset | null>(null);
   const [apiError, setApiError] = useState<string>('');
   const [apiNotice, setApiNotice] = useState<string>('');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('bizora_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('bizora_theme', theme);
+    } catch {}
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  const friendlyError = (err: any, fallback = 'Something went wrong. Please try again or contact your administrator.') => {
+    const raw = String(err?.message || '');
+    if (!raw || /prisma|postgres|sql|p\d{4}|firebase|econn|network|fetch failed|500/i.test(raw)) {
+      return fallback;
+    }
+    return raw;
+  };
 
   const isLive = Boolean(authProfile);
   const demoKey: BusinessId = session.businessId === 'mehta' ? 'mehta' : 'aarav';
@@ -105,21 +136,46 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
   const dataset = isLive ? liveDataset || emptyLiveDataset : datasets[demoKey];
   const allowedModules = ROLE_MODULES[session.role];
   const unreadAlerts = dataset.alerts.filter((a) => a.unread).length;
-  const lowStockBadge = dataset.products.filter((p) => p.stock <= p.threshold).length;
+  const lowStockBadge = dataset.products.filter((p) => p.active !== false && p.stock <= p.threshold).length;
+
+  const dateBounds = useMemo(() => {
+    const today = new Date();
+    const fmt = (d: Date) => d.toISOString().slice(0, 10);
+    if (dateRange === 'today') return { from: fmt(today), to: fmt(today) };
+    if (dateRange === 'week') {
+      const start = new Date(today.getTime() - 6 * 86400000);
+      return { from: fmt(start), to: fmt(today) };
+    }
+    if (dateRange === 'month') {
+      const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+      return { from: fmt(start), to: fmt(today) };
+    }
+    if (dateRange === 'quarter') {
+      const qMonth = Math.floor(today.getUTCMonth() / 3) * 3;
+      const start = new Date(Date.UTC(today.getUTCFullYear(), qMonth, 1));
+      return { from: fmt(start), to: fmt(today) };
+    }
+    return { from: customStart || undefined, to: customEnd || undefined };
+  }, [dateRange, customStart, customEnd]);
+
+  useEffect(() => {
+    if (dateBounds.from) setDraftFrom(dateBounds.from);
+    if (dateBounds.to) setDraftTo(dateBounds.to);
+  }, [dateBounds.from, dateBounds.to]);
 
   const refreshLive = React.useCallback(async (silent = false) => {
     if (!isLive) return;
     if (!silent) setLoading(true);
     try {
-      const data = await workspaceApi.load();
+      const data = await workspaceApi.load(dateBounds);
       setLiveDataset(data);
       setApiError('');
     } catch (err: any) {
-      setApiError(err?.message || 'Could not load workspace data from server.');
+      setApiError(friendlyError(err, 'Unable to load workspace right now. Please refresh or contact your administrator.'));
     } finally {
       setLoading(false);
     }
-  }, [isLive]);
+  }, [isLive, dateBounds]);
 
   useEffect(() => {
     document.title = `${dataset.business.name} — Bizora`;
@@ -149,7 +205,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
       setApiNotice(successMsg);
       window.setTimeout(() => setApiNotice(''), 2500);
     } catch (err: any) {
-      setApiError(err?.message || 'Action failed on server.');
+      setApiError(friendlyError(err, 'Could not complete this action. Please try again or contact your administrator.'));
     }
   };
 
@@ -160,6 +216,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
         setProfileOpen(false);
         setMobileOpen(false);
         setActionModal(null);
+        setEditingCustomer(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -200,7 +257,8 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
   };
 
   return (
-    <div className={`erp-shell ${collapsed ? 'erp-shell--collapsed' : ''}`}>
+    <div className={`erp-shell ${collapsed ? 'erp-shell--collapsed' : ''} ${theme === 'dark' ? 'erp-shell--dark' : ''}`} data-theme={theme}>
+      <a href="#erp-main" className="erp-skip-link">Skip to main content</a>
       {mobileOpen && <div className="erp-drawer-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
 
       {/* Collapsible Left Sidebar */}
@@ -214,7 +272,24 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
               handleSelectModule('dashboard');
             }}
           >
-            <BrandMark />
+            {dataset.business.logoUrl ? (
+              <img
+                src={dataset.business.logoUrl}
+                alt={`${dataset.business.name} logo`}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 9,
+                  objectFit: 'contain',
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  padding: 3,
+                  flexShrink: 0,
+                }}
+              />
+            ) : (
+              <BrandMark />
+            )}
             <div className="erp-brand__copy">
               <strong>Bizora</strong>
               <span>{dataset.business.name}</span>
@@ -271,7 +346,6 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
             </svg>
             <span className="erp-nav-text">Back to homepage</span>
           </button>
-          <span className="erp-demo-chip">{isLive ? 'Live PostgreSQL' : 'Demo Data'} · {ROLE_LABEL[session.role]}</span>
         </div>
       </aside>
 
@@ -346,13 +420,23 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
             />
 
             {dateRange === 'custom' && (
-              <input
-                type="date"
-                aria-label="Custom start date"
-                className="erp-select"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-              />
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <input
+                  type="date"
+                  aria-label="Custom start date"
+                  className="erp-select"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                />
+                <span style={{ fontSize: 12, color: '#64748b' }}>to</span>
+                <input
+                  type="date"
+                  aria-label="Custom end date"
+                  className="erp-select"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                />
+              </div>
             )}
 
             {/* In-app Alerts */}
@@ -382,18 +466,33 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                     </button>
                   </div>
                   {dataset.alerts.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      className="erp-alert-item"
-                      onClick={() => {
-                        handleSelectModule(a.module);
-                        setAlertsOpen(false);
-                      }}
-                    >
-                      <strong>{a.title}</strong>
-                      <span>{a.detail} · {a.time}</span>
-                    </button>
+                    <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 4, borderBottom: '1px solid #f1f5f9', paddingBottom: 6, marginBottom: 4 }}>
+                      <button
+                        type="button"
+                        className="erp-alert-item"
+                        style={{ padding: '4px 6px' }}
+                        onClick={() => {
+                          handleSelectModule(a.module);
+                          setAlertsOpen(false);
+                        }}
+                      >
+                        <strong>{a.title}</strong>
+                        <span>{a.detail} · {a.time}</span>
+                      </button>
+                      {(a.id === 'al-out' || a.id === 'al-low') && session.role !== 'sales' && (
+                        <button
+                          type="button"
+                          className="erp-btn erp-btn--sm erp-btn--primary"
+                          style={{ alignSelf: 'flex-start', marginLeft: 6, height: 26, fontSize: 11.5, padding: '0 10px' }}
+                          onClick={() => {
+                            setAlertsOpen(false);
+                            setActionModal('purchase');
+                          }}
+                        >
+                          {DashIcon.plus(12)} Create PO
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               )}
@@ -466,7 +565,92 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
           </div>
         </header>
 
-        <main className="erp-content" key={`${session.businessId}-${activeModule}`}>
+        <main id="erp-main" tabIndex={-1} className="erp-content" key={`${session.businessId}-${activeModule}`}>
+          {activeModule !== 'settings' && activeModule !== 'team' && activeModule !== 'payroll' && activeModule !== 'warehouses' && activeModule !== 'accounting' && (
+            <form
+              className="erp-card"
+              aria-label="Filter by date range"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setCustomStart(draftFrom);
+                setCustomEnd(draftTo);
+                setDateRange('custom');
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 10,
+                padding: '10px 14px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', color: '#0d9488' }}>
+                  {DashIcon.calendar(16)}
+                </span>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#475569' }}>
+                  From
+                  <input
+                    type="date"
+                    aria-label="From date"
+                    className="erp-input"
+                    style={{ height: 34, fontSize: 12.5, width: 'auto' }}
+                    value={draftFrom}
+                    onChange={(e) => setDraftFrom(e.target.value)}
+                  />
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: '#475569' }}>
+                  To
+                  <input
+                    type="date"
+                    aria-label="To date"
+                    className="erp-input"
+                    style={{ height: 34, fontSize: 12.5, width: 'auto' }}
+                    value={draftTo}
+                    onChange={(e) => setDraftTo(e.target.value)}
+                  />
+                </label>
+                <button type="submit" className="erp-btn erp-btn--primary erp-btn--sm" style={{ height: 34, padding: '0 14px' }}>
+                  Apply
+                </button>
+                {dateRange === 'custom' && (
+                  <button
+                    type="button"
+                    className="erp-btn erp-btn--sm"
+                    style={{ height: 34 }}
+                    onClick={() => setDateRange('month')}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, color: '#64748b', marginRight: 4 }}>
+                  Showing <strong style={{ color: '#0f172a' }}>{dateBounds.from || 'Start'}</strong> →{' '}
+                  <strong style={{ color: '#0f172a' }}>{dateBounds.to || 'Today'}</strong>
+                </span>
+                <button
+                  type="button"
+                  className="erp-btn erp-btn--sm"
+                  style={{ height: 32, padding: '0 10px' }}
+                  onClick={() => exportModuleData(activeModule, dataset, `${dateBounds.from || 'start'} to ${dateBounds.to || 'today'}`, 'csv')}
+                  title={`Export ${activeTitle} as CSV for this period`}
+                >
+                  {DashIcon.download(13)} CSV
+                </button>
+                <button
+                  type="button"
+                  className="erp-btn erp-btn--sm"
+                  style={{ height: 32, padding: '0 10px' }}
+                  onClick={() => exportModuleData(activeModule, dataset, `${dateBounds.from || 'start'} to ${dateBounds.to || 'today'}`, 'pdf')}
+                  title={`Export ${activeTitle} as PDF for this period`}
+                >
+                  {DashIcon.printer(13)} PDF
+                </button>
+              </div>
+            </form>
+          )}
           {apiNotice && (
             <div className="erp-card" role="status" style={{ background: '#f0fdfa', borderColor: '#99f6e4', fontSize: 13, color: '#0f766e', padding: '10px 14px' }}>
               {apiNotice}
@@ -477,7 +661,13 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
               {apiError}
             </div>
           )}
-          {activeModule === 'team' && authProfile ? (
+          {activeModule === 'accounting' ? (
+            <AccountingView business={dataset.business} isLive={isLive} />
+          ) : activeModule === 'warehouses' ? (
+            <WarehousesView products={dataset.products} isLive={isLive} onStockChanged={() => refreshLive(true)} />
+          ) : activeModule === 'payroll' ? (
+            <PayrollView business={dataset.business} isLive={isLive} onExpensePosted={() => refreshLive(true)} />
+          ) : activeModule === 'team' && authProfile ? (
             <LiveTeamPanel
               currentUserId={authProfile.user.id}
               currentRole={authProfile.activeMembership?.role || 'SALES'}
@@ -511,15 +701,71 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
               module={activeModule}
               dataset={dataset}
               role={session.role}
+              isLive={isLive}
+              theme={theme}
+              onThemeChange={setTheme}
               globalSearch={search}
-              onOpenAction={(k) => setActionModal(k)}
-              onIssueInvoice={(id) => {
-                if (isLive) return runLiveAction(() => workspaceApi.issueInvoice(id), 'Invoice issued and stock updated.');
+              onOpenAction={(k) => {
+                setEditingCustomer(null);
+                setActionModal(k);
+              }}
+              onEditCustomer={(c) => {
+                setEditingCustomer(c);
+                setActionModal('customer');
+              }}
+              onArchiveCustomer={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.archiveCustomer(id), 'Customer archived.');
+                return mutate((ds) => ({ ...ds, customers: ds.customers.map((c) => (c.id === id ? { ...c, archived: true } : c)) }));
+              }}
+              onRestoreCustomer={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.restoreCustomer(id), 'Customer restored.');
+                return mutate((ds) => ({ ...ds, customers: ds.customers.map((c) => (c.id === id ? { ...c, archived: false } : c)) }));
+              }}
+              onAddSupplier={(s) => {
+                if (isLive) return runLiveAction(() => workspaceApi.createSupplier(s), 'Supplier saved successfully.');
+                return mutate((ds) => ({
+                  ...ds,
+                  suppliers: [
+                    { id: `sup-${Date.now()}`, name: s.name || '', contact: s.contact || '', phone: s.phone || '', email: s.email || '', address: s.address || '', city: s.city || '', gstin: s.gstin || '', notes: s.notes || '', paymentTerms: s.paymentTerms || 'Net 30', openingBalance: s.openingBalance ?? 0, archived: false },
+                    ...ds.suppliers,
+                  ],
+                }));
+              }}
+              onUpdateSupplier={(id, patch) => {
+                if (isLive) return runLiveAction(() => workspaceApi.updateSupplier(id, patch), 'Supplier updated.');
+                return mutate((ds) => ({ ...ds, suppliers: ds.suppliers.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
+              }}
+              onArchiveSupplier={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.archiveSupplier(id), 'Supplier archived.');
+                return mutate((ds) => ({ ...ds, suppliers: ds.suppliers.map((s) => (s.id === id ? { ...s, archived: true } : s)) }));
+              }}
+              onRestoreSupplier={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.restoreSupplier(id), 'Supplier restored.');
+                return mutate((ds) => ({ ...ds, suppliers: ds.suppliers.map((s) => (s.id === id ? { ...s, archived: false } : s)) }));
+              }}
+              onIssueInvoice={(id, warehouseId) => {
+                if (isLive) return runLiveAction(() => workspaceApi.issueInvoice(id, warehouseId), 'Invoice issued and stock updated.');
                 return mutate((ds) => ({ ...ds, invoices: ds.invoices.map((i) => (i.id === id ? { ...i, status: 'Unpaid' } : i)) }));
               }}
-              onReceivePurchase={(id, mode) => {
-                if (isLive) return runLiveAction(() => workspaceApi.receivePurchase(id, mode), `Purchase ${mode === 'full' ? 'fully' : 'partially'} received.`);
+              onCancelInvoice={(id, reason) => {
+                if (isLive) return runLiveAction(() => workspaceApi.cancelInvoice(id, reason), 'Invoice cancelled and stock restored.');
+                return mutate((ds) => ({ ...ds, invoices: ds.invoices.map((i) => (i.id === id ? { ...i, status: 'Cancelled', cancelReason: reason || 'Cancelled' } : i)) }));
+              }}
+              onDeleteDraftInvoice={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.deleteDraftInvoice(id), 'Draft invoice deleted.');
+                return mutate((ds) => ({ ...ds, invoices: ds.invoices.filter((i) => i.id !== id) }));
+              }}
+              onReceivePurchase={(id, mode, warehouseId) => {
+                if (isLive) return runLiveAction(() => workspaceApi.receivePurchase(id, mode, warehouseId ? { warehouseId } : {}), `Purchase ${mode === 'full' ? 'fully' : 'partially'} received.`);
                 return mutate((ds) => ({ ...ds, purchases: ds.purchases.map((p) => p.id !== id ? p : mode === 'full' ? { ...p, receivedQty: p.orderedQty, status: 'Received' } : { ...p, receivedQty: Math.min(p.orderedQty, Math.ceil(p.orderedQty / 2)), status: 'Partial' }) }));
+              }}
+              onOrderPurchase={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.orderPurchase(id), 'Purchase order confirmed.');
+                return mutate((ds) => ({ ...ds, purchases: ds.purchases.map((p) => (p.id === id ? { ...p, status: 'Ordered' } : p)) }));
+              }}
+              onCancelPurchase={(id) => {
+                if (isLive) return runLiveAction(() => workspaceApi.cancelPurchase(id), 'Purchase order cancelled.');
+                return mutate((ds) => ({ ...ds, purchases: ds.purchases.map((p) => (p.id === id ? { ...p, status: 'Cancelled' } : p)) }));
               }}
               onPostExpense={(id) => {
                 if (isLive) return runLiveAction(() => workspaceApi.postExpense(id), 'Expense posted.');
@@ -545,19 +791,40 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                   };
                 });
               }}
-              onAdjustStock={(id, delta) => {
-                if (isLive) return runLiveAction(() => workspaceApi.adjustStock(id, delta, 'Quick stock adjustment'), 'Stock updated.');
-                return mutate((ds) => ({ ...ds, products: ds.products.map((p) => (p.id === id ? { ...p, stock: Math.max(0, p.stock + delta) } : p)) }));
+              onAdjustStock={(id, delta, reason, type, warehouseId) => {
+                if (isLive) {
+                  return runLiveAction(
+                    () => workspaceApi.adjustStock(id, delta, reason || 'Quick stock adjustment', type || 'MANUAL_ADJUSTMENT', warehouseId),
+                    'Stock updated.'
+                  );
+                }
+                return mutate((ds) => ({ ...ds, products: ds.products.map((p) => (p.id === id ? { ...p, stock: ds.business.allowNegativeStock ? p.stock + delta : Math.max(0, p.stock + delta) } : p)) }));
               }}
-              onUpdateBusiness={(patch: Partial<Business>) => {
-                if (isLive) return runLiveAction(() => workspaceApi.updateBusiness(patch), 'Business settings saved to PostgreSQL.');
-                return mutate((ds) => ({ ...ds, business: { ...ds.business, ...patch } }));
+              onToggleProductActive={(id, active) => {
+                if (isLive) {
+                  return runLiveAction(
+                    () => workspaceApi.updateProduct(id, { active }),
+                    active ? 'Product activated.' : 'Product deactivated.'
+                  );
+                }
+                return mutate((ds) => ({ ...ds, products: ds.products.map((p) => (p.id === id ? { ...p, active } : p)) }));
               }}
+              onUpdateBusiness={async (patch: Partial<Business>) => {
+                if (isLive) {
+                  await workspaceApi.updateBusiness(patch);
+                  await refreshLive(true);
+                  setApiNotice('Settings saved successfully.');
+                  window.setTimeout(() => setApiNotice(''), 2200);
+                  return;
+                }
+                mutate((ds) => ({ ...ds, business: { ...ds.business, ...patch } }));
+              }}
+              onRefreshWorkspace={() => refreshLive(true)}
               onAddMasterData={(kind, value) => {
-                if (isLive) return runLiveAction(() => workspaceApi.addMasterData(kind, value), `${kind === 'CATEGORY' ? 'Category' : 'Unit'} saved to PostgreSQL.`);
+                if (isLive) return runLiveAction(() => workspaceApi.addMasterData(kind, value), 'Option added.');
               }}
               onDeleteMasterData={(id) => {
-                if (isLive) return runLiveAction(() => workspaceApi.deleteMasterData(id), 'Item removed from PostgreSQL.');
+                if (isLive) return runLiveAction(() => workspaceApi.deleteMasterData(id), 'Option removed.');
               }}
             />
           )}
@@ -570,35 +837,103 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
       <ActionModals
         kind={actionModal}
         dataset={dataset}
-        onClose={() => setActionModal(null)}
+        editingCustomer={editingCustomer}
+        onClose={() => {
+          setActionModal(null);
+          setEditingCustomer(null);
+        }}
         onAddInvoice={(inv) => {
           if (isLive) {
             const it = inv.items[0];
             return runLiveAction(
-              () => workspaceApi.createInvoice({ customerId: inv.customerId, productId: it.productId, qty: it.qty, status: inv.status === 'Paid' ? 'Paid' : inv.status === 'Draft' ? 'Draft' : 'Unpaid' }),
-              'Invoice saved to PostgreSQL.'
+              () =>
+                workspaceApi.createInvoice({
+                  customerId: inv.customerId,
+                  items: [{ productId: it.productId, qty: it.qty, unitPrice: it.unitPrice, discount: it.discount || 0, taxRate: it.taxRate }],
+                  discount: inv.discount || 0,
+                  dueDate: inv.dueDate,
+                  notes: inv.notes,
+                  status: inv.status === 'Paid' ? 'Paid' : inv.status === 'Draft' ? 'Draft' : 'Unpaid',
+                }),
+              'Invoice saved successfully.'
             );
           }
           return mutate((ds) => ({ ...ds, invoices: [inv, ...ds.invoices] }));
         }}
         onAddCustomer={(c) => {
-          if (isLive) return runLiveAction(() => workspaceApi.createCustomer({ name: c.name, contact: c.contact, phone: c.phone, email: c.email, city: c.city, creditLimit: c.creditLimit }), 'Customer saved to PostgreSQL.');
+          if (isLive) {
+            return runLiveAction(
+              () =>
+                workspaceApi.createCustomer({
+                  name: c.name,
+                  contact: c.contact,
+                  phone: c.phone,
+                  email: c.email,
+                  address: c.address,
+                  city: c.city,
+                  gstin: c.gstin,
+                  notes: c.notes,
+                  creditLimit: c.creditLimit,
+                  openingBalance: c.openingBalance ?? 0,
+                }),
+              'Customer saved successfully.'
+            );
+          }
           return mutate((ds) => ({ ...ds, customers: [c, ...ds.customers] }));
         }}
+        onUpdateCustomer={(id, patch) => {
+          if (isLive) {
+            return runLiveAction(() => workspaceApi.updateCustomer(id, patch), 'Customer updated.');
+          }
+          return mutate((ds) => ({
+            ...ds,
+            customers: ds.customers.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+          }));
+        }}
         onAddProduct={(p) => {
-          if (isLive) return runLiveAction(() => workspaceApi.createProduct({ sku: p.sku, name: p.name, category: p.category, unit: p.unit, unitPrice: p.unitPrice, costPrice: p.costPrice, taxRate: p.taxRate, stock: p.stock, threshold: p.threshold, imageUrl: p.imageUrl, qrCode: p.qrCode }), 'Product saved to PostgreSQL.');
+          if (isLive) return runLiveAction(() => workspaceApi.createProduct({ sku: p.sku, name: p.name, category: p.category, unit: p.unit, unitPrice: p.unitPrice, costPrice: p.costPrice, taxRate: p.taxRate, stock: p.stock, threshold: p.threshold, warehouseId: (p as any).warehouseId, active: p.active ?? true, imageUrl: p.imageUrl, qrCode: p.qrCode }), 'Product saved successfully.');
           return mutate((ds) => ({ ...ds, products: [p, ...ds.products] }));
         }}
         onAddPurchase={(po) => {
-          if (isLive) return runLiveAction(() => workspaceApi.createPurchase({ supplierId: po.supplierId, orderedQty: po.orderedQty, total: po.total, summary: po.summary }), 'Purchase order saved to PostgreSQL.');
+          if (isLive) return runLiveAction(() => workspaceApi.createPurchase({ supplierId: po.supplierId, orderedQty: po.orderedQty, total: po.total, summary: po.summary }), 'Purchase order saved.');
           return mutate((ds) => ({ ...ds, purchases: [po, ...ds.purchases] }));
         }}
         onAddPayment={(pay) => {
-          if (isLive) return runLiveAction(() => workspaceApi.createPayment({ partyName: pay.partyName, type: pay.type, method: pay.method, amount: pay.amount, allocation: pay.allocation }), 'Payment saved to PostgreSQL.');
+          if (isLive) {
+            return runLiveAction(
+              () =>
+                workspaceApi.createPayment({
+                  partyName: pay.partyName,
+                  type: pay.type,
+                  method: pay.method,
+                  amount: pay.amount,
+                  allocation: pay.allocation,
+                  reference: pay.reference,
+                  notes: pay.notes,
+                }),
+              'Payment saved successfully.'
+            );
+          }
           return mutate((ds) => ({ ...ds, payments: [pay, ...ds.payments] }));
         }}
         onAddExpense={(exp) => {
-          if (isLive) return runLiveAction(() => workspaceApi.createExpense({ category: exp.category, vendor: exp.vendor, note: exp.note, amount: exp.amount, status: exp.status }), 'Expense saved to PostgreSQL.');
+          if (isLive) {
+            return runLiveAction(
+              () =>
+                workspaceApi.createExpense({
+                  date: exp.date,
+                  category: exp.category,
+                  vendor: exp.vendor,
+                  method: exp.method || 'Bank Transfer',
+                  reference: exp.reference,
+                  note: exp.note,
+                  attachmentUrl: exp.attachmentUrl,
+                  amount: exp.amount,
+                  status: exp.status,
+                }),
+              'Expense saved successfully.'
+            );
+          }
           return mutate((ds) => ({ ...ds, expenses: [exp, ...ds.expenses] }));
         }}
         onAddTeamMember={(m) => mutate((ds) => ({ ...ds, team: [...ds.team, m] }))}

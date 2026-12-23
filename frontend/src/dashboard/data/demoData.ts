@@ -6,20 +6,23 @@ export const ALL_MODULES: { id: ModuleId; label: string; group: 'workspace' | 's
   { id: 'customers', label: 'Customers', group: 'sales' },
   { id: 'products', label: 'Products', group: 'sales' },
   { id: 'inventory', label: 'Inventory', group: 'operations' },
+  { id: 'warehouses', label: 'Warehouses & BOM', group: 'operations' },
   { id: 'purchases', label: 'Purchases', group: 'operations' },
   { id: 'suppliers', label: 'Suppliers', group: 'operations' },
   { id: 'payments', label: 'Payments', group: 'finance' },
   { id: 'expenses', label: 'Expenses', group: 'finance' },
   { id: 'reports', label: 'Reports', group: 'finance' },
+  { id: 'accounting', label: 'Accounting & GL', group: 'finance' },
+  { id: 'payroll', label: 'HR & Payroll', group: 'admin' },
   { id: 'settings', label: 'Settings', group: 'admin' },
   { id: 'team', label: 'Team Members', group: 'admin' },
 ];
 
 export const ROLE_MODULES: Record<RoleKey, ModuleId[]> = {
-  owner: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'settings', 'team'],
-  manager: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'purchases', 'suppliers', 'payments', 'expenses', 'reports'],
+  owner: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'accounting', 'payroll', 'settings', 'team'],
+  manager: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'accounting', 'payroll'],
   sales: ['dashboard', 'invoices', 'customers', 'products', 'payments'],
-  purchasing: ['dashboard', 'products', 'inventory', 'purchases', 'suppliers', 'expenses'],
+  purchasing: ['dashboard', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'expenses'],
 };
 
 export const ROLE_LABEL: Record<RoleKey, string> = {

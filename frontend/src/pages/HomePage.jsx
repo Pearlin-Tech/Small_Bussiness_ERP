@@ -574,7 +574,7 @@ export function HomePage({ onNavigate }) {
             <div className="workflow-divider" id="faq" />
 
             <div className="section-center-head">
-              <span className="bracket-pill bracket-pill--light">[ Project Scope FAQ ]</span>
+              <span className="bracket-pill bracket-pill--light">[ Project FAQ ]</span>
               <ScrollScrubHeading
                 id="faq-title"
                 as="h2"
@@ -622,7 +622,7 @@ export function HomePage({ onNavigate }) {
                     <li><a href="#roles">Staff Operations</a></li>
                     <li><a href="/login" onClick={(event) => handleRouteClick(event, '/login')}>Sign in</a></li>
                     <li><a href="/register" onClick={(event) => handleRouteClick(event, '/register')}>Register business</a></li>
-                    <li><a href="#faq">Scope FAQ</a></li>
+                    <li><a href="#faq">FAQ</a></li>
                   </ul>
                 </div>
                 <div>
@@ -641,7 +641,7 @@ export function HomePage({ onNavigate }) {
               <PrismStack3D />
               <h3>Ready to run your business?</h3>
               <p>
-                Sign in to your workspace or register a new business in minutes with Firebase security and PostgreSQL storage.
+                Sign in to your workspace or register a new business in minutes with secure cloud sign-in and private workspace storage.
               </p>
               <SplitButton
                 label="Open Bizora"

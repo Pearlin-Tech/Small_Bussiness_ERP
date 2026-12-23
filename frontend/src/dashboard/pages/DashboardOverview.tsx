@@ -63,7 +63,7 @@ export function DashboardOverview({
   );
 
   const issuedInvoices = useMemo(
-    () => periodInvoices.filter((i) => i.status !== 'Draft'),
+    () => periodInvoices.filter((i) => i.status !== 'Draft' && i.status !== 'Cancelled'),
     [periodInvoices]
   );
 
@@ -81,14 +81,24 @@ export function DashboardOverview({
   const grossProfit = Math.max(0, totalSales - totalExpenses);
   const grossMargin = totalSales > 0 ? Math.round((grossProfit / totalSales) * 1000) / 10 : 0;
 
-  const receivables = useMemo(
-    () => dataset.invoices.filter((i) => i.status !== 'Draft').reduce((s, i) => s + Math.max(0, i.total - i.paidAmount), 0),
-    [dataset.invoices]
-  );
-  const payables = useMemo(
-    () => dataset.purchases.reduce((s, p) => s + Math.max(0, p.total - p.paidAmount), 0),
-    [dataset.purchases]
-  );
+  const receivables = useMemo(() => {
+    const invoiceDue = dataset.invoices
+      .filter((i) => i.status !== 'Draft' && i.status !== 'Cancelled')
+      .reduce((s, i) => s + Math.max(0, i.total - i.paidAmount), 0);
+    const openingDue = dataset.customers
+      .filter((c) => !c.archived)
+      .reduce((s, c) => s + (c.openingBalance || 0), 0);
+    return invoiceDue + openingDue;
+  }, [dataset.invoices, dataset.customers]);
+  const payables = useMemo(() => {
+    const poDue = dataset.purchases
+      .filter((p) => p.status !== 'Draft' && p.status !== 'Cancelled')
+      .reduce((s, p) => s + Math.max(0, p.total - p.paidAmount), 0);
+    const openingDue = dataset.suppliers
+      .filter((sup) => !sup.archived)
+      .reduce((s, sup) => s + (sup.openingBalance || 0), 0);
+    return poDue + openingDue;
+  }, [dataset.purchases, dataset.suppliers]);
 
   // Invoice split totals for Sypher 3-color bar
   const invSplit = useMemo(() => {
@@ -109,22 +119,27 @@ export function DashboardOverview({
     [periodInvoices, invTab]
   );
 
+  const activeProducts = useMemo(
+    () => dataset.products.filter((p) => p.active !== false),
+    [dataset.products]
+  );
+
   const stockCounts = useMemo(() => {
     let inStock = 0;
     let lowStock = 0;
     let outOfStock = 0;
-    for (const p of dataset.products) {
-      if (p.stock === 0) outOfStock += 1;
+    for (const p of activeProducts) {
+      if (p.stock <= 0) outOfStock += 1;
       else if (p.stock <= p.threshold) lowStock += 1;
       else inStock += 1;
     }
-    const healthPct = dataset.products.length ? Math.round((inStock / dataset.products.length) * 100) : 0;
+    const healthPct = activeProducts.length ? Math.round((inStock / activeProducts.length) * 100) : 0;
     return { inStock, lowStock, outOfStock, healthPct };
-  }, [dataset.products]);
+  }, [activeProducts]);
 
   const lowStockItems = useMemo(
-    () => dataset.products.filter((p) => p.stock <= p.threshold).sort((a, b) => a.stock - b.stock),
-    [dataset.products]
+    () => activeProducts.filter((p) => p.stock <= p.threshold).sort((a, b) => a.stock - b.stock),
+    [activeProducts]
   );
 
   const chartSeries: SeriesPoint[] = useMemo(() => {
@@ -184,21 +199,23 @@ export function DashboardOverview({
       .slice(0, 5);
   }, [issuedInvoices]);
 
-  // VANTUS 5-stage order pipeline derived from dataset counts
+  // Real 5-stage invoice pipeline derived strictly from actual records
   const funnelStages = useMemo(() => {
-    const base = Math.max(dataset.customers.length + dataset.invoices.length, 10);
-    const quotes = Math.max(dataset.invoices.length + 2, 1);
-    const confirmed = Math.max(dataset.invoices.filter((i) => i.status !== 'Draft').length, 1);
-    const invoiced = confirmed;
-    const paid = dataset.invoices.filter((i) => i.status === 'Paid').length;
+    const activeInvs = dataset.invoices.filter((i) => i.status !== 'Cancelled');
+    const total = activeInvs.length;
+    const base = Math.max(total, 1);
+    const draft = activeInvs.filter((i) => i.status === 'Draft').length;
+    const issued = activeInvs.filter((i) => i.status !== 'Draft').length;
+    const partialOrPaid = activeInvs.filter((i) => i.status === 'Partial' || i.status === 'Paid').length;
+    const paid = activeInvs.filter((i) => i.status === 'Paid').length;
     return [
-      { label: 'Inquiries', count: base, pct: 100 },
-      { label: 'Quotes', count: quotes, pct: Math.round((quotes / base) * 100) },
-      { label: 'Confirmed', count: confirmed, pct: Math.round((confirmed / base) * 100) },
-      { label: 'Invoiced', count: invoiced, pct: Math.round((invoiced / base) * 100) },
+      { label: 'All invoices', count: total, pct: total ? 100 : 0 },
+      { label: 'Draft', count: draft, pct: Math.round((draft / base) * 100) },
+      { label: 'Issued', count: issued, pct: Math.round((issued / base) * 100) },
+      { label: 'Collected', count: partialOrPaid, pct: Math.round((partialOrPaid / base) * 100) },
       { label: 'Settled', count: paid, pct: Math.round((paid / base) * 100) },
     ];
-  }, [dataset.customers.length, dataset.invoices]);
+  }, [dataset.invoices]);
 
   const firstName = session.name.split(' ')[0];
 
@@ -216,7 +233,7 @@ export function DashboardOverview({
         <div>
           <RiseHeading text={`${getGreeting()}, ${firstName}`} />
           <p>
-            {dataset.business.name} · {getRangeLabel(dateRange)} pulse · Live computed demo metrics
+            {dataset.business.name} · {getRangeLabel(dateRange)} overview
           </p>
         </div>
         <div className="erp-actions-row">
@@ -298,7 +315,31 @@ export function DashboardOverview({
             ) : (
               <>
                 <div className="erp-kpi__top">
-                  <span className="erp-kpi__label">{card.label}</span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <span
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        display: 'inline-grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                        background:
+                          card.id === 'sales' ? '#f0fdfa' : card.id === 'profit' ? '#ecfdf5' : card.id === 'receivables' ? '#fffbeb' : '#fef2f2',
+                        color:
+                          card.id === 'sales' ? '#0d9488' : card.id === 'profit' ? '#059669' : card.id === 'receivables' ? '#d97706' : '#dc2626',
+                      }}
+                    >
+                      {card.id === 'sales'
+                        ? DashIcon.trendingUp(15)
+                        : card.id === 'profit'
+                          ? DashIcon.wallet(15)
+                          : card.id === 'receivables'
+                            ? DashIcon.customers(15)
+                            : DashIcon.suppliers(15)}
+                    </span>
+                    <span className="erp-kpi__label">{card.label}</span>
+                  </div>
                   <button type="button" className="erp-kpi__info" aria-label={card.info} onClick={() => setInfoTip(infoTip === card.id ? null : card.id)}>
                     {DashIcon.info(14)}
                   </button>

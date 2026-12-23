@@ -51,6 +51,13 @@ export const DashIcon = {
       <rect x="3" y="3" width="18" height="18" rx="2" />
     </svg>
   ),
+  warehouses: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M2 20V8l10-5 10 5v12" />
+      <path d="M6 20v-7h12v7" />
+      <path d="M10 16h4" />
+    </svg>
+  ),
   purchases: (s = 18) => (
     <svg {...p(s)}>
       <circle cx="9" cy="20" r="1" />
@@ -82,6 +89,13 @@ export const DashIcon = {
       <path d="M7 16v-5M12 16V8M17 16v-3" />
     </svg>
   ),
+  accounting: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      <path d="M9 8h6M9 12h6" />
+    </svg>
+  ),
   settings: (s = 18) => (
     <svg {...p(s)}>
       <circle cx="12" cy="12" r="3" />
@@ -93,6 +107,13 @@ export const DashIcon = {
       <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Z" />
       <path d="M5 20a7 7 0 0 1 14 0" />
       <path d="M18 8h3M19.5 6.5v3" />
+    </svg>
+  ),
+  payroll: (s = 18) => (
+    <svg {...p(s)}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 10h18" />
+      <path d="M8 15h4M16 15h.01" />
     </svg>
   ),
   search: (s = 16) => (
@@ -179,6 +200,32 @@ export const DashIcon = {
     <svg {...p(s)}>
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
       <path d="M3 3v5h5" />
+    </svg>
+  ),
+  edit: (s = 14) => (
+    <svg {...p(s)}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  ),
+  archive: (s = 14) => (
+    <svg {...p(s)}>
+      <rect x="2" y="4" width="20" height="5" rx="1.5" />
+      <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9" />
+      <path d="M10 13h4" />
+    </svg>
+  ),
+  trendingUp: (s = 16) => (
+    <svg {...p(s)}>
+      <path d="m22 7-8.5 8.5-5-5L2 17" />
+      <path d="M16 7h6v6" />
+    </svg>
+  ),
+  wallet: (s = 16) => (
+    <svg {...p(s)}>
+      <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
+      <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
+      <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
     </svg>
   ),
 };
