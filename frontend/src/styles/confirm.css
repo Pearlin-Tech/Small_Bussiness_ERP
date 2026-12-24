@@ -1,0 +1,96 @@
+/* Email confirmation dialog for protected actions */
+.confirm-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(3px);
+  animation: confirm-fade 180ms ease-out both;
+}
+.confirm-gate__panel {
+  width: min(440px, 100%);
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 30px 80px -30px rgba(15, 23, 42, 0.5);
+  border: 1px solid #e2e8f0;
+  animation: confirm-rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.confirm-gate__eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0d9488;
+  margin: 0 0 6px;
+}
+.confirm-gate__panel h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  margin: 0 0 10px;
+}
+.confirm-gate__hint {
+  color: #475569;
+  font-size: 14.5px;
+  line-height: 1.55;
+  margin: 0 0 14px;
+}
+.confirm-gate__dev {
+  font-size: 13px;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 0 0 14px;
+}
+.confirm-gate__form label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.confirm-gate__form input {
+  width: 100%;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-align: center;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+}
+.confirm-gate__form input:focus-visible {
+  outline: 3px solid #0d9488;
+  outline-offset: 2px;
+}
+.confirm-gate__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+.confirm-gate__actions .erp-btn {
+  min-height: 42px;
+}
+.confirm-gate__error {
+  color: #b91c1c;
+  font-size: 14px;
+  margin: 12px 0 0;
+}
+@keyframes confirm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes confirm-rise {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confirm-gate,
+  .confirm-gate__panel {
+    animation: none !important;
+  }
+}

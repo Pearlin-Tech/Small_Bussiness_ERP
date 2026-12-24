@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import { OrbitPrism3D } from './Premium3DElements';
 import { usePrefersReducedMotion } from './UseReveal';
 import { MASONRY_COLUMNS } from '../data/homepageData';
 
@@ -69,7 +68,6 @@ export function MasonryCapabilities() {
                   <span className="masonry-hero-sub">
                     Modules · 6 CSV reports · 2 roles
                   </span>
-                  <OrbitPrism3D />
                 </article>
               );
             }

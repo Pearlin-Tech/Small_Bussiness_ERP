@@ -14,6 +14,20 @@ import {
   IconWallet,
 } from './Icons';
 import { ERP_MODULES, MODULE_FILTERS } from '../data/homepageData';
+import shotDashboard from '../assets/product-dashboard.webp';
+import shotInvoices from '../assets/product-invoices.webp';
+import shotInventory from '../assets/product-inventory.webp';
+import shotSettings from '../assets/product-settings.webp';
+
+// Modules that have a real screen in the product. Others keep the compact illustrative card.
+const MODULE_SHOTS = {
+  dashboard: { src: shotDashboard, alt: 'Bizora dashboard with sample figures' },
+  sales: { src: shotInvoices, alt: 'Bizora invoices screen with sample figures' },
+  inventory: { src: shotInventory, alt: 'Bizora inventory screen with sample stock' },
+  products: { src: shotInventory, alt: 'Bizora products and stock screen with sample data' },
+  reports: { src: shotDashboard, alt: 'Bizora reports built from sample records' },
+  settings: { src: shotSettings, alt: 'Bizora settings screen with sample business profile' },
+};
 
 const MODULE_ICONS = {
   dashboard: IconDashboard,
@@ -36,13 +50,13 @@ const MODULE_ICONS = {
  * Below sits the complete filterable 10-module reference catalog.
  */
 export function ModuleExplorer({ onNavigate }) {
-  const [selectedModuleId, setSelectedModuleId] = useState(ERP_MODULES[0].id);
+  // Nothing is selected until the visitor chooses a module.
+  const [selectedModuleId, setSelectedModuleId] = useState(null);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const tabPrefix = useId();
 
-  const activeModule =
-    ERP_MODULES.find((item) => item.id === selectedModuleId) || ERP_MODULES[0];
-  const ActiveIcon = MODULE_ICONS[activeModule.icon] || IconDashboard;
+  const activeModule = ERP_MODULES.find((item) => item.id === selectedModuleId) || null;
+  const ActiveIcon = (activeModule && MODULE_ICONS[activeModule.icon]) || IconDashboard;
 
   const filteredModules =
     categoryFilter === 'all'
@@ -63,7 +77,7 @@ export function ModuleExplorer({ onNavigate }) {
       return;
     }
     event.preventDefault();
-    const target = ERP_MODULES[next];
+    const target = ERP_MODULES[selectedModuleId ? next : index];
     setSelectedModuleId(target.id);
     document.getElementById(`${tabPrefix}-mod-${target.id}`)?.focus();
   };
@@ -80,7 +94,7 @@ export function ModuleExplorer({ onNavigate }) {
       {/* Centered pill tabs */}
       <div className="pill-tabs" role="tablist" aria-label="Explore ERP modules">
         {ERP_MODULES.map((mod, index) => {
-          const isActive = mod.id === activeModule.id;
+          const isActive = mod.id === selectedModuleId;
           return (
             <button
               key={mod.id}
@@ -100,75 +114,91 @@ export function ModuleExplorer({ onNavigate }) {
         })}
       </div>
 
-      {/* Rounded Alabaster-Ice Light Sheet Spotlight (mirrors video2 frame 3) */}
-      <div
-        id={`${tabPrefix}-mod-panel`}
-        role="tabpanel"
-        aria-labelledby={`${tabPrefix}-mod-${activeModule.id}`}
-        className="feature-sheet"
-        key={activeModule.id}
-      >
+      {activeModule ? (
         <div
-          className="feature-sheet__visual"
-          aria-label={`${activeModule.title} illustrative sample preview`}
+          id={`${tabPrefix}-mod-panel`}
+          role="tabpanel"
+          aria-labelledby={`${tabPrefix}-mod-${activeModule.id}`}
+          className="feature-sheet"
+          key={activeModule.id}
         >
-          <div className="mini-device">
-            <div className="mini-device__bar" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <span>{activeModule.shortLabel} · Sample</span>
-            </div>
-            <div className="mini-card">
-              <div className="mini-card__head">
-                <span className="mini-card__label">{activeModule.previewMetric.label}</span>
-                <span className="mini-card__tag">Sample</span>
+          <div
+            className="feature-sheet__visual"
+            aria-label={`${activeModule.title} sample preview`}
+          >
+            {MODULE_SHOTS[activeModule.id] ? (
+              <figure className="shot-frame">
+                <div className="shot-frame__bar" aria-hidden="true"><i /><i /><i /><span>Bizora · sample workspace</span></div>
+                <img src={MODULE_SHOTS[activeModule.id].src} alt={MODULE_SHOTS[activeModule.id].alt} loading="lazy" decoding="async" width="1280" height="800" />
+              </figure>
+            ) : (
+            <div className="mini-device">
+              <div className="mini-device__bar" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <span>{activeModule.shortLabel} · Sample</span>
               </div>
-              <strong className="mini-card__value tabular">{activeModule.previewMetric.value}</strong>
-              <span className="mini-card__note">{activeModule.previewMetric.note}</span>
-              <ul className="mini-card__rows">
-                {activeModule.previewRows.map((row) => (
-                  <li key={row.left} className="mini-card__row">
-                    <span>{row.left}</span>
-                    <span className={`ws-status ws-status--${row.tone}`}>{row.right}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="mini-card">
+                <div className="mini-card__head">
+                  <span className="mini-card__label">{activeModule.previewMetric.label}</span>
+                  <span className="mini-card__tag">Sample</span>
+                </div>
+                <strong className="mini-card__value tabular">{activeModule.previewMetric.value}</strong>
+                <span className="mini-card__note">{activeModule.previewMetric.note}</span>
+                <ul className="mini-card__rows">
+                  {activeModule.previewRows.map((row) => (
+                    <li key={row.left} className="mini-card__row">
+                      <span>{row.left}</span>
+                      <span className={`ws-status ws-status--${row.tone}`}>{row.right}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
+            )}
+            <span className="feature-sheet__caption">
+              <strong>Sample data</strong> from a demo workspace, not live records
+            </span>
           </div>
-          <span className="feature-sheet__caption">
-            <strong>Illustrative data</strong> · matches documented ERP rules
-          </span>
-        </div>
 
-        <div className="feature-sheet__copy">
-          <div className="feature-sheet__icon" aria-hidden="true">
-            <ActiveIcon width={20} height={20} />
-          </div>
-          <h3 className="feature-sheet__title">{activeModule.title}</h3>
-          <p className="feature-sheet__summary">{activeModule.summary}</p>
+          <div className="feature-sheet__copy">
+            <div className="feature-sheet__icon" aria-hidden="true">
+              <ActiveIcon width={20} height={20} />
+            </div>
+            <h3 className="feature-sheet__title">{activeModule.title}</h3>
+            <p className="feature-sheet__summary">{activeModule.summary}</p>
 
-          <ul className="feature-sheet__bullets">
-            {activeModule.highlights.map((item) => (
-              <li key={item}>
+            <ul className="feature-sheet__bullets">
+              {activeModule.highlights.map((item) => (
+                <li key={item}>
+                  <IconSparkDiamond width={12} height={12} />
+                  <span>{item}</span>
+                </li>
+              ))}
+              <li>
                 <IconSparkDiamond width={12} height={12} />
-                <span>{item}</span>
+                <span>Role-aware access</span>
               </li>
-            ))}
-            <li>
-              <IconSparkDiamond width={12} height={12} />
-              <span>Role-aware access</span>
-            </li>
-          </ul>
+            </ul>
 
-          <p className="feature-sheet__rule">{activeModule.rule}</p>
+            <p className="feature-sheet__rule">{activeModule.rule}</p>
 
-          <a href="/login" onClick={handleRoute} className="feature-sheet__link">
-            <span>Sign in to access</span>
-            <IconArrowUpRight width={16} height={16} />
-          </a>
+            <a href="/login" onClick={handleRoute} className="feature-sheet__link">
+              <span>Sign in to access</span>
+              <IconArrowUpRight width={16} height={16} />
+            </a>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div id={`${tabPrefix}-mod-panel`} role="tabpanel" className="feature-sheet feature-sheet--empty">
+          <div className="feature-sheet__copy">
+            <div className="feature-sheet__icon" aria-hidden="true"><IconSparkDiamond width={20} height={20} /></div>
+            <h3 className="feature-sheet__title">Choose a module</h3>
+            <p className="feature-sheet__summary">Pick any module above or in the index below to see a sample preview and what it does.</p>
+          </div>
+        </div>
+      )}
 
       {/* Full scannable 10-module catalog index below */}
       <div className="module-index">
@@ -196,7 +226,7 @@ export function ModuleExplorer({ onNavigate }) {
         <div className="module-grid">
           {filteredModules.map((mod) => {
             const Icon = MODULE_ICONS[mod.icon] || IconDashboard;
-            const isSelected = mod.id === activeModule.id;
+            const isSelected = mod.id === selectedModuleId;
             return (
               <article
                 key={mod.id}

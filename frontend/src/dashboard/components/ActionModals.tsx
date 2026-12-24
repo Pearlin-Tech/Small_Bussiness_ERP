@@ -803,11 +803,12 @@ export function ActionModals({
                     <input
                       id="m-pimg"
                       type="file"
-                      accept="image/*"
+                      accept="image/png,image/jpeg,image/webp"
                       style={{ display: 'none' }}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (!file) return;
+                        if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 300_000) { window.alert('Choose a PNG, JPEG or WebP picture under 300 KB.'); return; }
                         const reader = new FileReader();
                         reader.onload = () => setPImageUrl(typeof reader.result === 'string' ? reader.result : undefined);
                         reader.readAsDataURL(file);

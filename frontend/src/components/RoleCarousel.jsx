@@ -25,7 +25,7 @@ const ROLE_PHOTOS = {
   },
   staff: {
     src: warehouseOpsImg,
-    alt: 'Organized small-business stockroom with neatly stacked kraft boxes on matte steel shelving',
+    alt: 'Organized small-business stockroom with neatly stacked kraft boxes on matte steel shelving'
   },
 };
 

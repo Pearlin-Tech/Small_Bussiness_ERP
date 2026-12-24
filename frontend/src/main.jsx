@@ -1,5 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+// Fonts are served from this site (no third-party request before text can render).
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/plus-jakarta-sans/500.css';
+import '@fontsource/plus-jakarta-sans/600.css';
+import '@fontsource/plus-jakarta-sans/700.css';
+import '@fontsource/plus-jakarta-sans/800.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/home.css';
@@ -8,16 +17,24 @@ import './styles/dashboard.css';
 import './styles/pwa.css';
 import './styles/loader.css';
 import './styles/extras.css';
+import './styles/motion.css';
+import './styles/confirm.css';
 import { HomePage } from './pages/HomePage';
-import { ReviewsPage } from './pages/ReviewsPage';
-import { AuthPage } from './pages/AuthPage';
-import { SetupBusinessScreen, SuspendedScreen, VerifyEmailScreen } from './pages/OnboardingScreens';
-import { DashboardApp } from './dashboard/pages/DashboardApp';
+// Screens other than the homepage load on demand, so visitors to the homepage download only what they see.
+const ReviewsPage = lazy(() => import('./pages/ReviewsPage').then((m) => ({ default: m.ReviewsPage })));
+const AuthPage = lazy(() => import('./pages/AuthPage').then((m) => ({ default: m.AuthPage })));
+const SetupBusinessScreen = lazy(() => import('./pages/OnboardingScreens').then((m) => ({ default: m.SetupBusinessScreen })));
+const SuspendedScreen = lazy(() => import('./pages/OnboardingScreens').then((m) => ({ default: m.SuspendedScreen })));
+const VerifyEmailScreen = lazy(() => import('./pages/OnboardingScreens').then((m) => ({ default: m.VerifyEmailScreen })));
+const DashboardApp = lazy(() => import('./dashboard/pages/DashboardApp').then((m) => ({ default: m.DashboardApp })));
 import { RouteTransition } from './components/RouteTransition';
 import { WorkspaceLoader } from './components/WorkspaceLoader';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { OfflineBanner, UpdateBanner } from './components/PwaControls';
+import { ConfirmGate } from './components/ConfirmGate';
 import { registerPwaServiceWorker } from './lib/pwa';
+import { initMotion } from './lib/motion';
+import { initSmoothScroll } from './lib/smoothScroll';
 import { applySeo } from './lib/seo';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
@@ -189,14 +206,19 @@ function App() {
   return (
     <>
       <OfflineBanner />
-      {renderPage()}
+      <Suspense fallback={<div role="status" aria-live="polite" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#64748b' }}>Loading…</div>}>
+        {renderPage()}
+      </Suspense>
       <UpdateBanner />
+      <ConfirmGate />
       <RouteTransition phase={transition.phase} targetTone={transition.targetTone} />
     </>
   );
 }
 
 registerPwaServiceWorker();
+initMotion();
+initSmoothScroll();
 
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(
@@ -222,3 +244,13 @@ window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.messa
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.catch(() => {});
 }
+
+// Fade out the first-load screen once the first frame of the app is on screen.
+requestAnimationFrame(() => {
+  window.setTimeout(() => {
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    boot.classList.add('boot--out');
+    window.setTimeout(() => boot.remove(), 600);
+  }, 250);
+});

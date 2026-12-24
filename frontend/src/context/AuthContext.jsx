@@ -12,6 +12,7 @@ import {
 import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
 import { apiFetch, getStoredBusinessId, setStoredBusinessId } from '../lib/api';
 
+/** @type {import('react').Context<any>} */
 const AuthContext = createContext(null);
 const PROFILE_CACHE_KEY = 'bizora_profile_cache_v1';
 

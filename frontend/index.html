@@ -10,13 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Bizora" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-    rel="stylesheet"
-  />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=5" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <meta name="description"
     content="Bizora brings customers, inventory, purchasing, invoicing, payments, expenses, and operational reports into one clear workspace." />
@@ -98,9 +92,25 @@
       }
     }
   </style>
-</head>
+    <style>
+      #boot { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 0%, #103a33 0%, #07120f 60%, #050b0a 100%); transition: opacity 420ms ease, visibility 420ms ease; }
+      #boot.boot--out { opacity: 0; visibility: hidden; }
+      #boot .boot__inner { display: grid; justify-items: center; gap: 18px; text-align: center; }
+      #boot .boot__mark { width: 84px; height: 84px; border-radius: 22px; background: linear-gradient(135deg, #14b8a6, #0f766e 60%, #115e59); display: grid; place-items: center; box-shadow: 0 18px 40px -18px rgba(20, 184, 166, 0.7); animation: boot-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+      #boot .boot__mark svg { width: 56px; height: 56px; }
+      #boot .boot__mark path { stroke-dasharray: 120; stroke-dashoffset: 120; animation: boot-draw 1100ms 250ms ease-out forwards; }
+      #boot .boot__name { font: 700 20px/1 'Plus Jakarta Sans', system-ui, sans-serif; color: #e6fbf6; letter-spacing: 0.02em; opacity: 0; animation: boot-in 600ms 400ms ease-out forwards; }
+      #boot .boot__bar { width: 180px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+      #boot .boot__bar i { display: block; height: 100%; width: 40%; border-radius: 3px; background: linear-gradient(90deg, #5eead4, #14b8a6); animation: boot-slide 1.2s ease-in-out infinite; }
+      @keyframes boot-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+      @keyframes boot-draw { to { stroke-dashoffset: 0; } }
+      @keyframes boot-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+      @media (prefers-reduced-motion: reduce) { #boot .boot__bar i, #boot .boot__mark, #boot .boot__mark path, #boot .boot__name { animation: none; opacity: 1; stroke-dashoffset: 0; } }
+    </style>
+  </head>
 
 <body>
+    <div id="boot" aria-hidden="true"><div class="boot__inner"><div class="boot__mark"><svg viewBox="0 0 64 64" fill="none"><mask id="bo-cut"><rect width="64" height="64" fill="#fff"/><path d="M32 15.42 A18 18 0 0 0 32 48.58 A18 18 0 0 0 32 15.42 Z" fill="#000"/></mask><g mask="url(#bo-cut)"><circle cx="25" cy="32" r="18" fill="#5eead4"/><circle cx="39" cy="32" r="18" fill="#2dd4bf"/></g><circle cx="32" cy="32" r="3.4" fill="#e0b75a"/></svg></div><span class="boot__name">Bizora</span><div class="boot__bar"><i></i></div></div></div>
   <div id="root">
     <div class="boot" role="status" aria-live="polite" aria-label="Loading Bizora">
       <span class="boot-mark" aria-hidden="true">

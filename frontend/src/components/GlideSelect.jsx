@@ -41,6 +41,33 @@ function CheckMark() {
   );
 }
 
+/**
+ * @typedef {string | { value: string, label?: string, tag?: string }} GlideOption
+ * @typedef {{
+ *   options?: GlideOption[],
+ *   value?: string,
+ *   defaultValue?: string,
+ *   onChange?: (value: string) => void,
+ *   placeholder?: string,
+ *   showTags?: boolean,
+ *   accentColor?: string,
+ *   surfaceColor?: string,
+ *   highlightColor?: string,
+ *   textColor?: string,
+ *   size?: string,
+ *   radius?: number,
+ *   menuWidth?: number,
+ *   placement?: string,
+ *   align?: string,
+ *   popDuration?: number,
+ *   glideDuration?: number,
+ *   rememberPosition?: boolean,
+ *   disabled?: boolean,
+ *   ariaLabel?: string,
+ *   className?: string
+ * }} GlideSelectProps
+ */
+/** @param {GlideSelectProps} props */
 export default function GlideSelect({
   options = DEFAULT_OPTIONS,
   value,

@@ -41,7 +41,7 @@ async function ensureDefaultWarehouse(businessId, businessCity) {
 }
 
 // GET /api/warehouses/overview — warehouses, per-warehouse stock, batches & BOM recipes
-warehouseRouter.get('/overview', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING'), async (req, res) => {
+warehouseRouter.get('/overview', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async (req, res) => {
   const businessId = req.auth.businessId;
   try {
     await ensureDefaultWarehouse(businessId, req.auth.membership.business.city);

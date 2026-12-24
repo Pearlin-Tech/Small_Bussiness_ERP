@@ -123,6 +123,7 @@ model Business {
   masterItems    MasterDataItem[]
   auditEvents    AuditEvent[]
   integrations   IntegrationSetting[]
+  confirmations  ConfirmationRequest[]
   alertRules     AlertRule[]
   messageLogs    MessageLog[]
   campaigns      Campaign[]
@@ -815,4 +816,24 @@ model AiQuery {
 
   @@index([businessId, createdAt])
   @@index([userId, conversationId, createdAt])
+}
+
+// Email confirmation for protected actions (deleting, cancelling, reversing). Only a hash of the code is stored.
+model ConfirmationRequest {
+  id           String    @id @default(cuid())
+  businessId   String
+  action       String
+  targetId     String
+  requesterId  String
+  codeHash     String
+  status       String    @default("PENDING") // PENDING | CONFIRMED | USED | EXPIRED
+  attempts     Int       @default(0)
+  confirmedById String?
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
 }

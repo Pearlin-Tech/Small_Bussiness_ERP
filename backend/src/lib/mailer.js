@@ -76,3 +76,23 @@ export async function sendMail({ to, subject, html }) {
 
   return { sent: true, provider: 'resend' };
 }
+
+const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export function buildActionCodeHtml({ name, actionLabel, businessName, code, requesterName, minutes = 10 }) {
+  return `
+  <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; background:#f4f6f9; padding:32px 16px; color:#0f172a;">
+    <div style="max-width:480px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; overflow:hidden;">
+      <div style="background:#1e5b49; padding:20px 26px; color:#ffffff;">
+        <div style="font-size:17px; font-weight:700;">Confirm an action in ${esc(businessName)}</div>
+      </div>
+      <div style="padding:26px;">
+        <p style="font-size:14px; line-height:1.6; color:#334155; margin:0 0 14px;">
+          Hi ${esc(name)}, ${esc(requesterName)} asked to <strong>${esc(actionLabel)}</strong>. Enter this code to approve it. It expires in ${minutes} minutes.
+        </p>
+        <div style="font-size:30px; font-weight:800; letter-spacing:0.28em; text-align:center; background:#f0f7f4; color:#1e5b49; padding:14px; border-radius:12px;">${esc(code)}</div>
+        <p style="font-size:12px; color:#64748b; margin:16px 0 0;">If you did not expect this request, do not share the code and tell your owner.</p>
+      </div>
+    </div>
+  </div>`;
+}

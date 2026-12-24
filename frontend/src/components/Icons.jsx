@@ -13,40 +13,34 @@ const iconDefaults = {
 };
 
 /**
- * Original abstract emblem for Bizora:
- * Two opposing orbital arcs framing a central luminous diamond core.
- * No letters — represents unified flow across sales, stock, and balances.
+ * Bizora mark: two overlapping forms (sales and purchases) with the overlap cut away,
+ * and a gold spark at its centre. Abstract, no letterforms.
  */
 export function BrandMark({ className = '', tone = 'default' }) {
   const isPine = tone === 'pine';
-  const coreId = isPine ? 'bz-core-pine' : 'bz-core-default';
+  const id = isPine ? 'bz-pine' : 'bz-default';
   return (
     <span className={`brand-mark ${isPine ? 'brand-mark--pine' : ''} ${className}`.trim()} aria-hidden="true">
-      <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+      <svg viewBox="0 0 64 64" width="22" height="22" fill="none">
         <defs>
-          <linearGradient id={coreId} x1="9" y1="9" x2="19" y2="19" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={isPine ? '#C8E6D5' : '#F7E5BE'} />
-            <stop offset="100%" stopColor={isPine ? '#74A98E' : '#C9A25B'} />
+          <linearGradient id={`${id}-l`} x1="8" y1="14" x2="34" y2="50" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor={isPine ? '#C8E6D5' : '#5eead4'} />
+            <stop offset="1" stopColor={isPine ? '#74A98E' : '#0f766e'} />
           </linearGradient>
+          <linearGradient id={`${id}-r`} x1="30" y1="14" x2="56" y2="50" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor={isPine ? '#E6F2EA' : '#2dd4bf'} />
+            <stop offset="1" stopColor={isPine ? '#9CC4AE' : '#14b8a6'} />
+          </linearGradient>
+          <mask id={`${id}-cut`}>
+            <rect x="0" y="0" width="64" height="64" fill="#fff" />
+            <path d="M32 15.42 A18 18 0 0 0 32 48.58 A18 18 0 0 0 32 15.42 Z" fill="#000" />
+          </mask>
         </defs>
-        <path
-          d="M5.5 15.3C4.8 10.2 8.4 5.5 13.5 4.8C16.3 4.4 19 5.3 20.9 7.1L17.9 10.1C16.8 9.1 15.3 8.6 13.7 8.9C11 9.3 9.1 11.9 9.5 14.6L5.5 15.3Z"
-          fill={isPine ? '#F7F6F3' : '#F8FAFC'}
-        />
-        <path
-          d="M22.5 12.7C23.2 17.8 19.6 22.5 14.5 23.2C11.7 23.6 9 22.7 7.1 20.9L10.1 17.9C11.2 18.9 12.7 19.4 14.3 19.1C17 18.7 18.9 16.1 18.5 13.4L22.5 12.7Z"
-          fill={isPine ? '#DCE8E1' : '#E2E5EE'}
-          fillOpacity="0.82"
-        />
-        <rect
-          x="11.1"
-          y="11.1"
-          width="5.8"
-          height="5.8"
-          rx="1.4"
-          transform="rotate(45 14 14)"
-          fill={`url(#${coreId})`}
-        />
+        <g mask={`url(#${id}-cut)`}>
+          <circle cx="25" cy="32" r="18" fill={`url(#${id}-l)`} />
+          <circle cx="39" cy="32" r="18" fill={`url(#${id}-r)`} />
+        </g>
+        <circle cx="32" cy="32" r="3.4" fill="#e0b75a" />
       </svg>
     </span>
   );

@@ -1,4 +1,5 @@
 import express from 'express';
+import { guardAction } from '../lib/permissions.js';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireFirebaseAuth } from '../middleware/auth.js';
@@ -338,6 +339,8 @@ const optionalGstin = z
   .transform((v) => (v ? v.toUpperCase() : ''))
   .refine((v) => v === '' || GSTIN_REGEX.test(v), 'GSTIN must be exactly 15 alphanumeric characters.');
 
+const SAFE_IMAGE = z.string().max(400000).refine((v) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || /^https:\/\/[^\s]+$/.test(v), 'Image must be a PNG, JPEG or WebP picture.');
+
 const customerSchema = z.object({
   name: z.string().trim().min(2, 'Customer or business name must be at least 2 characters.').max(120),
   contact: z.string().trim().min(1, 'Contact person is required.').max(100),
@@ -653,7 +656,7 @@ const productSchema = z.object({
   threshold: z.number().int().min(0, 'Reorder threshold cannot be negative.').optional(),
   warehouseId: z.string().optional(),
   active: z.boolean().default(true),
-  imageUrl: z.string().max(400000).optional(),
+  imageUrl: SAFE_IMAGE.optional(),
   qrCode: z.string().max(120).optional(),
 });
 
@@ -989,7 +992,7 @@ erpRouter.post('/purchases/:id/order', requireRole('OWNER', 'MANAGER', 'PURCHASI
 });
 
 // Cancel a PO only if nothing has been received yet (keeps stock & audit integrity intact)
-erpRouter.post('/purchases/:id/cancel', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+erpRouter.post('/purchases/:id/cancel', guardAction('purchase.cancel'), async (req, res) => {
   try {
     const po = await prisma.purchaseOrder.findFirst({ where: { id: req.params.id, businessId: req.auth.businessId }, include: { items: true } });
     if (!po) return res.status(404).json({ error: 'NOT_FOUND', message: 'Purchase order not found.' });
@@ -1007,6 +1010,9 @@ erpRouter.post('/purchases/:id/cancel', requireRole('OWNER', 'MANAGER'), async (
 erpRouter.post('/purchases/:id/receive', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async (req, res) => {
   const mode = req.body?.mode === 'partial' ? 'partial' : 'full';
   const customQty = req.body?.qty !== undefined ? Number(req.body.qty) : null;
+  if (customQty !== null && (!Number.isInteger(customQty) || customQty <= 0 || customQty > 1_000_000)) {
+    return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Received quantity must be a whole number above zero.' });
+  }
   const supplierRef = typeof req.body?.supplierRef === 'string' ? req.body.supplierRef.trim().slice(0, 80) : undefined;
   const warehouseId = typeof req.body?.warehouseId === 'string' && req.body.warehouseId ? req.body.warehouseId : undefined;
   try {
@@ -1522,7 +1528,7 @@ erpRouter.patch('/invoices/:id', requireRole('OWNER', 'MANAGER', 'SALES'), async
 });
 
 // DELETE /api/invoices/:id — Delete DRAFT invoices only (finalized invoices must be cancelled)
-erpRouter.delete('/invoices/:id', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
+erpRouter.delete('/invoices/:id', guardAction('invoice.delete'), async (req, res) => {
   try {
     const existing = await prisma.invoice.findFirst({ where: { id: req.params.id, businessId: req.auth.businessId } });
     if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Invoice not found.' });
@@ -1771,7 +1777,7 @@ erpRouter.post('/payments', requireRole('OWNER', 'MANAGER', 'SALES'), async (req
 });
 
 // Traceable reversal — never deletes payment record; rolls back linked invoice/PO allocations atomically
-erpRouter.post('/payments/:id/reverse', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+erpRouter.post('/payments/:id/reverse', guardAction('payment.reverse'), async (req, res) => {
   const reason = typeof req.body?.reason === 'string' && req.body.reason.trim()
     ? req.body.reason.trim().slice(0, 240)
     : `Reversed by ${req.auth.user.name}`;
@@ -1938,7 +1944,7 @@ erpRouter.patch('/expenses/:id', requireRole('OWNER', 'MANAGER', 'PURCHASING'), 
 });
 
 // Delete DRAFT expense only
-erpRouter.delete('/expenses/:id', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+erpRouter.delete('/expenses/:id', guardAction('expense.delete'), async (req, res) => {
   try {
     const existing = await prisma.expense.findFirst({ where: { id: req.params.id, businessId: req.auth.businessId } });
     if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Expense not found.' });
@@ -2169,7 +2175,7 @@ erpRouter.post('/suppliers/:id/restore', requireRole('OWNER', 'MANAGER'), async 
 });
 
 // Soft-archive customer (preserves invoice history)
-erpRouter.delete('/customers/:id', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+erpRouter.delete('/customers/:id', guardAction('customer.delete'), async (req, res) => {
   try {
     const updated = await prisma.customer.updateMany({
       where: { id: req.params.id, businessId: req.auth.businessId, archived: false },
@@ -2184,7 +2190,7 @@ erpRouter.delete('/customers/:id', requireRole('OWNER', 'MANAGER'), async (req, 
 });
 
 // Soft-archive supplier (preserves PO history)
-erpRouter.delete('/suppliers/:id', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+erpRouter.delete('/suppliers/:id', guardAction('supplier.delete'), async (req, res) => {
   try {
     const updated = await prisma.supplier.updateMany({
       where: { id: req.params.id, businessId: req.auth.businessId, archived: false },
@@ -2209,7 +2215,7 @@ const productPatchSchema = z.object({
   taxRate: z.number().int().min(0).max(28).optional(),
   threshold: z.number().int().min(0).optional(),
   active: z.boolean().optional(),
-  imageUrl: z.string().max(400000).nullable().optional(),
+  imageUrl: SAFE_IMAGE.nullable().optional(),
   qrCode: z.string().max(120).optional(),
 });
 
@@ -2244,7 +2250,7 @@ erpRouter.patch('/products/:id', requireRole('OWNER', 'MANAGER', 'PURCHASING'), 
 });
 
 // Inventory movement audit log (filterable by productId, type, from/to date, and paginated)
-erpRouter.get('/inventory/movements', requireRole('OWNER', 'MANAGER', 'PURCHASING', 'SALES'), async (req, res) => {
+erpRouter.get('/inventory/movements', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async (req, res) => {
   const productId = req.query.productId ? String(req.query.productId) : undefined;
   const typeParam = req.query.type ? String(req.query.type).toUpperCase() : undefined;
   const { page, pageSize, skip, take, dateFilter } = parsePagingAndDates(req.query);
@@ -2478,7 +2484,7 @@ erpRouter.get('/expenses', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async 
 });
 
 // Cancel an invoice atomically & restore stock if it was already issued (never if already paid/cancelled)
-erpRouter.post('/invoices/:id/cancel', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+erpRouter.post('/invoices/:id/cancel', guardAction('invoice.cancel'), async (req, res) => {
   try {
     await prisma.$transaction(async (tx) => {
       const inv = await tx.invoice.findFirst({
@@ -2542,7 +2548,7 @@ erpRouter.post('/master-data', requireRole('OWNER'), async (req, res) => {
   }
 });
 
-erpRouter.delete('/master-data/:id', requireRole('OWNER'), async (req, res) => {
+erpRouter.delete('/master-data/:id', guardAction('master.delete'), async (req, res) => {
   try {
     const deleted = await prisma.masterDataItem.deleteMany({
       where: { id: req.params.id, businessId: req.auth.businessId },

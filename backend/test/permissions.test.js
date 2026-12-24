@@ -43,7 +43,7 @@ test('every mutating ERP route declares a role check', () => {
   const src = fs.readFileSync(new URL('../src/routes/erpRoutes.js', import.meta.url), 'utf8');
   const routes = [...src.matchAll(/erpRouter\.(post|patch|delete)\('([^']+)',([^\n]*)/g)];
   assert.ok(routes.length > 20, 'expected to find the ERP mutating routes');
-  const unguarded = routes.filter((m) => !m[3].includes('requireRole(')).map((m) => `${m[1].toUpperCase()} ${m[2]}`);
+  const unguarded = routes.filter((m) => !m[3].includes('requireRole(') && !m[3].includes('guardAction(')).map((m) => `${m[1].toUpperCase()} ${m[2]}`);
   // Danger-zone OTP routes are guarded by their own verification flow.
   const allowed = new Set(['POST /danger/request-delete-otp', 'POST /danger/confirm-delete']);
   assert.deepEqual(unguarded.filter((r) => !allowed.has(r)), []);

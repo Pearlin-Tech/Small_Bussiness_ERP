@@ -13,6 +13,9 @@ export function registerPwaServiceWorker() {
   // Avoid caching dev HMR modules; register in production builds only.
   if (import.meta.env.DEV) return;
 
+  // Only reload when a new version takes over from one that was already controlling this page.
+  // A first visit also fires controllerchange, and reloading then would look like a redirect.
+  const hadController = Boolean(navigator.serviceWorker.controller);
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
@@ -40,7 +43,7 @@ export function registerPwaServiceWorker() {
 
     let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloading) return;
+      if (reloading || !hadController) return;
       reloading = true;
       window.location.reload();
     });

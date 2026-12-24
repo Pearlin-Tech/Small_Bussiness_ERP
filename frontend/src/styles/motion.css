@@ -1,0 +1,124 @@
+/* Motion layer for the public site and shared controls. Visual layout and colours are unchanged.
+   Everything here is transform and opacity only, and is switched off for reduced motion. */
+
+@keyframes mo-blur-in {
+  from { opacity: 0; filter: blur(8px); transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes mo-line-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Headline eases in as it appears */
+.hero-title {
+  animation: mo-blur-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Section and card reveal (only when the script has run) */
+.mo-js :is(.section-band, .editorial-white-band, .rich-footer, .mo-reveal, [data-reveal], .reviews-grid > *, .wl__card):not(.is-revealed) {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+}
+.mo-js :is(.section-band, .editorial-white-band, .rich-footer, .mo-reveal, [data-reveal], .reviews-grid > *, .wl__card) {
+  transition:
+    opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--mo-i, 0) * 70ms),
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--mo-i, 0) * 70ms);
+}
+.mo-js :is(.section-band, .editorial-white-band, .rich-footer, .mo-reveal, [data-reveal], .reviews-grid > *, .wl__card).is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+/* Buttons respond to hover and press */
+.pine-btn,
+.erp-btn,
+.pwa-btn,
+.split-button,
+.nav-signin {
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms ease, background-color 220ms ease;
+}
+.pine-btn:hover,
+.erp-btn:hover,
+.pwa-btn:hover,
+.nav-signin:hover {
+  transform: translateY(-1px);
+}
+.pine-btn:active,
+.erp-btn:active,
+.pwa-btn:active,
+.nav-signin:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Navigation: an underline draws in under each link on hover */
+.desktop-nav__link {
+  position: relative;
+}
+.desktop-nav__link::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.desktop-nav__link:hover::after,
+.desktop-nav__link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Cards lift slightly on hover */
+.wl__card,
+.reviews-grid > * {
+  transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 260ms ease;
+}
+@media (hover: hover) {
+  .wl__card:hover,
+  .reviews-grid > *:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 40px -26px rgba(15, 23, 42, 0.35);
+  }
+}
+
+/* Section headings draw a short accent line as they reveal */
+.mo-js .section-band.is-revealed h2::after,
+.mo-js .editorial-white-band.is-revealed h2::after {
+  content: '';
+  display: block;
+  width: 56px;
+  height: 3px;
+  margin-top: 14px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.35;
+  transform-origin: left center;
+  animation: mo-line-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 250ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-title,
+  .mo-js :is(.section-band, .editorial-white-band, .rich-footer, .mo-reveal, [data-reveal], .reviews-grid > *, .wl__card),
+  .desktop-nav__link::after,
+  .mo-js .section-band.is-revealed h2::after,
+  .mo-js .editorial-white-band.is-revealed h2::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+  }
+  .pine-btn:hover,
+  .erp-btn:hover,
+  .pwa-btn:hover,
+  .nav-signin:hover,
+  .wl__card:hover,
+  .reviews-grid > *:hover {
+    transform: none !important;
+  }
+}

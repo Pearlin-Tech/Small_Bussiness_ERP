@@ -1,3 +1,4 @@
+import { PermissionsPanel } from '../../components/PermissionsPanel';
 import React, { useMemo, useState } from 'react';
 import { DashIcon } from '../components/IconsDash';
 import { RiseHeading, SplitStatusBar, StockRing, ExpenseBars, SalesAreaChart } from '../components/MotionPrimitives';
@@ -3024,6 +3025,10 @@ export function ModulesView({
             </table>
           </div>
         </section>
+      </ScrollSection>
+      {/* 3b. Owner-editable permissions and emailed confirmation */}
+      <ScrollSection delay={98}>
+        <PermissionsPanel />
       </ScrollSection>
       {/* 4. Payments & Auto-Collection Configuration */}
       <ScrollSection delay={105}>

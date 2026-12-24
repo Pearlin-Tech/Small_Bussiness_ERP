@@ -23,11 +23,26 @@ import { loadSettings, setInternal } from './src/lib/integrations.js';
 import { runScheduler } from './src/lib/alerts.js';
 import { buildInviteEmailHtml, sendMail } from './src/lib/mailer.js';
 import { createRateLimiter } from './src/middleware/rateLimit.js';
+import { permissionRouter } from './src/routes/permissionRoutes.js';
 
 const app = express();
 app.disable('x-powered-by');
+// Vercel and other hosts sit behind one proxy hop; trust exactly that hop so per-visitor rate limits use the real client IP.
+if (process.env.VERCEL || process.env.TRUST_PROXY) app.set('trust proxy', 1);
 
-const allowedOrigin = process.env.CORS_ORIGIN || (process.env.VERCEL ? true : 'http://localhost:5173');
+// Required settings. Missing ones stop the server in production instead of failing later for a user.
+const missingConfig = [];
+if (!process.env.DATABASE_URL) missingConfig.push('DATABASE_URL');
+if (!process.env.FIREBASE_PROJECT_ID) missingConfig.push('FIREBASE_PROJECT_ID');
+if (process.env.NODE_ENV === 'production' && !process.env.APP_ENCRYPTION_KEY) missingConfig.push('APP_ENCRYPTION_KEY');
+if (process.env.NODE_ENV === 'production' && process.env.ENABLE_SCHEDULER === 'true' && !process.env.CRON_SECRET) missingConfig.push('CRON_SECRET');
+if (missingConfig.length && process.env.NODE_ENV === 'production') {
+  throw new Error(`Missing required configuration: ${missingConfig.join(', ')}`);
+}
+if (missingConfig.length) console.warn(`[config] Missing settings: ${missingConfig.join(', ')}`);
+
+// Cross-origin requests are allowed only from CORS_ORIGIN. Same-origin requests (the normal Vercel setup) need no CORS.
+const allowedOrigin = process.env.CORS_ORIGIN || (process.env.VERCEL ? false : 'http://localhost:5173');
 app.use(
   cors({
     origin: allowedOrigin,
@@ -800,6 +815,7 @@ app.use('/api/alerts', alertRouter);
 app.use('/api/gst', gstRouter);
 app.use('/api/group', groupRouter);
 app.use('/api/assistant', assistantRouter);
+app.use('/api/permissions', permissionRouter);
 app.use('/api', erpRouter);
 
 // Browser error reports: stored in the server log only. Rate limited, because any visitor can send them.

@@ -6,7 +6,16 @@ import { toRupees } from './calculations.js';
 const money = (paise) =>
   `INR ${Number(toRupees(paise)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '-');
+// Dates follow the business timezone (Asia/Kolkata by default); an unknown timezone falls back safely.
+const fmtDate = (d, tz) => {
+  if (!d) return '-';
+  const opts = { day: '2-digit', month: 'short', year: 'numeric' };
+  try {
+    return new Date(d).toLocaleDateString('en-IN', { ...opts, timeZone: tz || 'Asia/Kolkata' });
+  } catch {
+    return new Date(d).toLocaleDateString('en-IN', { ...opts, timeZone: 'Asia/Kolkata' });
+  }
+};
 
 /**
  * @param {object} data
@@ -37,8 +46,8 @@ export function renderInvoicePdf({ business, invoice, customer }) {
     doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(14).text('TAX INVOICE', right - 200, 40, { width: 200, align: 'right' });
     doc.font('Helvetica').fontSize(9).fillColor('#475569');
     doc.text(`Invoice No: ${invoice.number}`, right - 200, 60, { width: 200, align: 'right' });
-    doc.text(`Date: ${fmtDate(invoice.date)}`, right - 200, doc.y, { width: 200, align: 'right' });
-    doc.text(`Due: ${fmtDate(invoice.dueDate)}`, right - 200, doc.y, { width: 200, align: 'right' });
+    doc.text(`Date: ${fmtDate(invoice.date, business.timezone)}`, right - 200, doc.y, { width: 200, align: 'right' });
+    doc.text(`Due: ${fmtDate(invoice.dueDate, business.timezone)}`, right - 200, doc.y, { width: 200, align: 'right' });
     doc.text(`Status: ${invoice.status}`, right - 200, doc.y, { width: 200, align: 'right' });
 
     // Bill to

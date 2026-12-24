@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "status": "confirmed",
+  "project": {
+    "goal": "Give Bizora a new logo mark and wordmark that feels professional, original and calm, and works from a 16px favicon to a large homepage hero.",
+    "audience": "Owners and staff of small businesses who use the web app daily, and first-time visitors deciding whether to trust the product.",
+    "primaryAction": "Recognise the brand and sign in",
+    "constraints": [
+      "Keep the teal family (#0f766e, #14b8a6, #5eead4) as the primary colour",
+      "Must read as a single-colour mark too",
+      "No letter-only monogram that looks like a default font",
+      "Must stay legible at 16px and on dark and light backgrounds"
+    ],
+    "existingBrand": {
+      "preserveColors": true,
+      "preserveFonts": true,
+      "notes": "Current mark is a rounded square with a single arc and a dot. The new mark replaces it everywhere: header, sidebar, favicon, PWA icons, homepage particle logo."
+    }
+  },
+  "scope": {
+    "mode": "phased",
+    "pages": [
+      "/",
+      "/login",
+      "/app"
+    ]
+  },
+  "voiceAndTone": [
+    "Calm",
+    "Precise",
+    "Confident"
+  ],
+  "motionPreference": "subtle",
+  "densityPreference": "standard",
+  "directionsOffered": [
+    {
+      "id": "ledger-b",
+      "name": "Ledger B",
+      "summary": "A B built from two stacked ledger bowls on one ledger spine.",
+      "layout": "Mark only, left of wordmark.",
+      "typography": "Plus Jakarta Sans 800, tight tracking.",
+      "palette": "Teal gradient with a warm dot.",
+      "motion": "Bowls settle into place on load.",
+      "tradeoffs": "Reads as a letter B; close to many finance logos."
+    },
+    {
+      "id": "flow-arc",
+      "name": "Flow arc",
+      "summary": "Three nested arcs flowing into one point.",
+      "layout": "Mark above wordmark.",
+      "typography": "Plus Jakarta Sans 700.",
+      "palette": "Teal to mint.",
+      "motion": "Arcs draw in sequence.",
+      "tradeoffs": "Generic swoosh risk."
+    }
+  ],
+  "chosenDirection": {
+    "id": "ledger-b",
+    "summary": "Ledger B: a B made of two stacked bowls on one spine, with a single warm dot.",
+    "rationale": "Ties the name to a ledger, a concrete ERP idea, while staying abstract and distinct from common letter logos.",
+    "selectedBy": "default-assumption"
+  },
+  "references": [],
+  "missingAssets": [],
+  "assumptions": [
+    {
+      "id": "a1",
+      "statement": "The product name Bizora is final.",
+      "revisable": true
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d1",
+      "question": "Which logo direction?",
+      "answer": "Ledger B, chosen by default because no explicit direction was given.",
+      "source": "assumption",
+      "recordedAt": "2026-12-24T00:00:00.000Z"
+    }
+  ],
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z"
+}

@@ -93,6 +93,18 @@ const GROUPS: { key: 'workspace' | 'sales' | 'operations' | 'finance' | 'admin';
   { key: 'admin', label: 'Administration' },
 ];
 
+// Read state for alerts is kept per business in this browser, so "Mark read" survives a reload.
+const alertReadKey = (businessId?: string) => `bizora_alerts_read_${businessId || 'default'}`;
+function readAlertIds(businessId?: string): Set<string> {
+  try { return new Set<string>(JSON.parse(localStorage.getItem(alertReadKey(businessId)) || '[]')); } catch { return new Set(); }
+}
+function rememberAlertsRead(businessId: string | undefined, ids: string[]) {
+  try {
+    const all = new Set([...readAlertIds(businessId), ...ids]);
+    localStorage.setItem(alertReadKey(businessId), JSON.stringify([...all].slice(-200)));
+  } catch { /* storage may be unavailable; the flags still clear for this session */ }
+}
+
 export function DashboardApp({ initialSession, authProfile = null, onNavigate, aiSlot = null }: Props) {
   const { switchBusiness: authSwitchBusiness, signOut: authSignOut } = useAuth();
   const [session, setSession] = useState<UserSession>(initialSession || DEFAULT_SESSION);
@@ -199,6 +211,9 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
     if (!silent) setLoading(true);
     try {
       const data = await workspaceApi.load(dateBounds);
+      // Alerts come back unread from the server; re-apply the ones this user already marked as read.
+      const readIds = readAlertIds(data.business?.id);
+      data.alerts = (data.alerts || []).map((a: any) => ({ ...a, unread: a.unread && !readIds.has(a.id) }));
       setLiveDataset(data);
       setApiError('');
     } catch (err: any) {
@@ -517,7 +532,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                     <button
                       type="button"
                       className="erp-btn erp-btn--sm"
-                      onClick={() => mutate((ds) => ({ ...ds, alerts: ds.alerts.map((a) => ({ ...a, unread: false })) }))}
+                      onClick={() => { rememberAlertsRead(dataset.business?.id, dataset.alerts.map((a) => a.id)); mutate((ds) => ({ ...ds, alerts: ds.alerts.map((a) => ({ ...a, unread: false })) })); }}
                     >
                       Mark read
                     </button>

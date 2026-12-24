@@ -5,7 +5,7 @@ import { DashboardPreview } from '../components/DashboardPreview';
 import { ModuleExplorer } from '../components/ModuleExplorer';
 import { RoleCarousel } from '../components/RoleCarousel';
 import { MasonryCapabilities } from '../components/MasonryCapabilities';
-import { GlassMonolith3D, PrismStack3D } from '../components/Premium3DElements';
+import { ParticleScene } from '../components/ParticleScene';
 import { ThinkingDotsBackground } from '../components/ThinkingDotsBackground';
 import { ParallaxMedia } from '../components/ParallaxMedia';
 import { FaqAccordion } from '../components/FaqAccordion';
@@ -401,9 +401,9 @@ export function HomePage({ onNavigate }) {
         <section className="section-band difference-band" id="difference" aria-labelledby="difference-title">
           <div className="container">
             <div className="difference-stage">
-              <GlassMonolith3D />
+              <ParticleScene height={640} />
               <p className="difference-hint" aria-hidden="true">
-                Move pointer to tilt the layered obsidian glass monolith
+                Keep scrolling: the Bizora mark gathers, turns, then breaks apart
               </p>
               <ScrollScrubHeading
                 id="difference-title"
@@ -638,7 +638,6 @@ export function HomePage({ onNavigate }) {
             </div>
 
             <div className="rich-footer__cta-card has-spotlight">
-              <PrismStack3D />
               <h3>Ready to run your business?</h3>
               <p>
                 Sign in to your workspace or register a new business in minutes with secure cloud sign-in and private workspace storage.

@@ -1,4 +1,5 @@
 import { auth } from './firebase';
+import { requestConfirmation } from './confirmBus';
 
 const BUSINESS_STORAGE_KEY = 'bizora_active_business_id';
 
@@ -85,8 +86,11 @@ export async function apiDownload(path, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Protected actions (delete, cancel, reverse) may need an emailed code. The record id is read from the path.
+const CONFIRMABLE = /\/api\/(customers|suppliers|invoices|purchases|payments|expenses|master-data)\/([^/?#]+)/;
+
 export async function apiFetch(path, options = {}) {
-  const { forceRefreshToken = false, businessId, headers = {}, body, ...rest } = options;
+  const { forceRefreshToken = false, businessId, headers = {}, body, confirmationId, ...rest } = options;
 
   let token = '';
   if (auth?.currentUser) {
@@ -98,6 +102,9 @@ export async function apiFetch(path, options = {}) {
     Accept: 'application/json',
     ...headers,
   };
+  if (confirmationId) {
+    reqHeaders['X-Confirmation-Id'] = confirmationId;
+  }
 
   if (body !== undefined) {
     reqHeaders['Content-Type'] = 'application/json';
@@ -119,6 +126,18 @@ export async function apiFetch(path, options = {}) {
   const contentType = res.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
     data = await res.json();
+  }
+
+  if (res.status === 428 && data?.error === 'CONFIRMATION_REQUIRED' && !confirmationId) {
+    const match = CONFIRMABLE.exec(path);
+    // The person at the screen confirms with the code; then the same action is retried once.
+    const id = await requestConfirmation({
+      action: data.action,
+      label: data.label,
+      confirmBy: data.confirmBy,
+      targetId: match ? decodeURIComponent(match[2]) : '',
+    });
+    return apiFetch(path, { ...options, confirmationId: id });
   }
 
   if (!res.ok) {

@@ -77,7 +77,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res && res.ok) {
+          // Only app routes (no file extension) refresh the cached shell; other HTML files never replace it.
+          const isAppRoute = !/\.[a-z0-9]+$/i.test(new URL(request.url).pathname);
+          if (res && res.ok && isAppRoute) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
           }

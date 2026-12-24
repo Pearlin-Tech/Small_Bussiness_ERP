@@ -14,3 +14,41 @@ Small_Business_ERP_Technical_Scope.docx
 
 # Database backups contain customer data
 backups/
+
+# ---- Added before release ----
+
+# macOS, Windows and editor files
+.DS_Store
+**/.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Logs and local tooling output
+*.log
+npm-debug.log*
+.vite/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# Build output
+frontend/dist/
+backend/dist/
+
+# Credentials and service keys
+*.pem
+*.key
+firebase-adminsdk*.json
+service-account*.json
+
+# Screenshots and recordings made while testing (final films live in docs/assets)
+**/shots/
+.designforge/shots/
+test-results/
+playwright-report/
+lighthouse-*.json
+
+# Working audio files used to build the films
+*.aiff
