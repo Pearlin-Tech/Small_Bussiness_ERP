@@ -9,6 +9,18 @@ import { PayrollView } from './PayrollView';
 import { WarehousesView } from './WarehousesView';
 import { AccountingView } from './AccountingView';
 import { LiveTeamPanel } from '../../pages/LiveTeamPanel';
+import { ActivityPanel } from './ActivityPanel';
+import { AssistantView } from './AssistantView';
+import { SetupView } from './SetupView';
+import { DevicesView } from './DevicesView';
+import { AssistantDock, AssistantProvider } from '../components/Assistant';
+import { Dialog } from '../components/ViewKit';
+import { useBarcodeListener, useDevices } from '../utils/devices';
+import { ImportView } from './ImportView';
+import { AlertsView } from './AlertsView';
+import { GstView } from './GstView';
+import { ScannerView } from './ScannerView';
+import { GroupView } from './GroupView';
 import { InstallPwaButton } from '../../components/PwaControls';
 import { useAuth } from '../../context/AuthContext';
 import { workspaceApi } from '../../lib/workspaceApi';
@@ -26,6 +38,24 @@ import type {
   RoleKey,
   UserSession,
 } from '../types';
+
+// Server-side CSV report for each live module that has a matching backend report.
+/** Calendar date on this device as YYYY-MM-DD; pass 1 for the first of the month. */
+const localDate = (day?: number) => { const d = new Date(); if (day) d.setDate(day); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// Screens with their own period controls, or none, so the shared date bar is hidden.
+const NO_DATE_BAR: ModuleId[] = ['settings', 'team', 'payroll', 'warehouses', 'accounting', 'activity', 'assistant', 'scanner', 'gst', 'alerts', 'imports', 'integrations', 'devices'];
+
+const LIVE_REPORT_KIND: Partial<Record<ModuleId, string>> = {
+  invoices: 'sales',
+  purchases: 'purchases',
+  inventory: 'inventory',
+  products: 'inventory',
+  customers: 'receivables',
+  suppliers: 'payables',
+  expenses: 'expenses',
+  payments: 'payments',
+};
 
 interface AuthProfile {
   user: { id: string; name: string; email: string };
@@ -71,10 +101,10 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dateRange, setDateRange] = useState<DateRangeKey>('month');
-  const [customStart, setCustomStart] = useState('2026-12-01');
-  const [customEnd, setCustomEnd] = useState('2026-12-31');
-  const [draftFrom, setDraftFrom] = useState('2026-12-01');
-  const [draftTo, setDraftTo] = useState('2026-12-31');
+  const [customStart, setCustomStart] = useState(() => localDate(1));
+  const [customEnd, setCustomEnd] = useState(() => localDate());
+  const [draftFrom, setDraftFrom] = useState(() => localDate(1));
+  const [draftTo, setDraftTo] = useState(() => localDate());
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -256,12 +286,33 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
     setProfileOpen(false);
   };
 
+  const canOpenModule = (m: string) => m !== 'assistant' && allowedModules.includes(m as ModuleId);
+  const [payFor, setPayFor] = useState<string | null>(null);
+  const [scanned, setScanned] = useState<string | null>(null);
+  const clearScanned = React.useCallback(() => setScanned(null), []);
+  const devices = useDevices();
+  // The Devices screen runs its own scanner test.
+  useBarcodeListener(isLive && devices.scanner && activeModule !== 'devices' && allowedModules.includes('scanner'), (code) => {
+    setScanned(code);
+    setActiveModule('scanner');
+  });
+
+  // Automatic sending: the server decides whether it is switched on and whether a run is due.
+  useEffect(() => {
+    if (!isLive || !['owner', 'manager'].includes(session.role)) return undefined;
+    const tick = () => { workspaceApi.alertTick().catch(() => {}); };
+    const first = window.setTimeout(tick, 20_000);
+    const timer = window.setInterval(tick, 10 * 60_000);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [isLive, session.role, session.businessId]);
+
   const handleSelectModule = (id: ModuleId) => {
     setActiveModule(id);
     setMobileOpen(false);
   };
 
   return (
+    <AssistantProvider key={session.businessId} isLive={isLive} role={session.role} businessId={session.businessId}>
     <div className={`erp-shell ${collapsed ? 'erp-shell--collapsed' : ''} ${theme === 'dark' ? 'erp-shell--dark' : ''}`} data-theme={theme}>
       <a href="#erp-main" className="erp-skip-link">Skip to main content</a>
       {mobileOpen && <div className="erp-drawer-backdrop" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
@@ -571,8 +622,8 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
           </div>
         </header>
 
-        <main id="erp-main" tabIndex={-1} className="erp-content" key={`${session.businessId}-${activeModule}`}>
-          {activeModule !== 'settings' && activeModule !== 'team' && activeModule !== 'payroll' && activeModule !== 'warehouses' && activeModule !== 'accounting' && (
+        <main id="erp-main" tabIndex={-1} className={`erp-content ${isLive && activeModule !== 'assistant' ? 'erp-content--docked' : ''}`} key={`${session.businessId}-${activeModule}`}>
+          {!NO_DATE_BAR.includes(activeModule) && (
             <form
               className="erp-card erp-date-bar"
               aria-label="Filter by date range"
@@ -632,7 +683,16 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                   type="button"
                   className="erp-btn erp-btn--sm"
                   style={{ height: 32, padding: '0 10px' }}
-                  onClick={() => exportModuleData(activeModule, dataset, `${dateBounds.from || 'start'} to ${dateBounds.to || 'today'}`, 'csv')}
+                  onClick={() => {
+                    const kind = LIVE_REPORT_KIND[activeModule];
+                    if (isLive && kind) {
+                      workspaceApi
+                        .downloadReportCsv(kind, { from: dateBounds.from || undefined, to: dateBounds.to || undefined })
+                        .catch((e: Error) => window.alert(`Could not export CSV: ${e.message}`));
+                      return;
+                    }
+                    exportModuleData(activeModule, dataset, `${dateBounds.from || 'start'} to ${dateBounds.to || 'today'}`, 'csv');
+                  }}
                   title={`Export ${activeTitle} as CSV for this period`}
                 >
                   {DashIcon.download(13)} CSV
@@ -665,6 +725,24 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
             <WarehousesView products={dataset.products} isLive={isLive} onStockChanged={() => refreshLive(true)} />
           ) : activeModule === 'payroll' ? (
             <PayrollView business={dataset.business} isLive={isLive} onExpensePosted={() => refreshLive(true)} />
+          ) : activeModule === 'activity' ? (
+            <ActivityPanel isLive={isLive} />
+          ) : activeModule === 'assistant' ? (
+            <AssistantView isLive={isLive} role={session.role} canOpen={canOpenModule} onOpenModule={handleSelectModule} />
+          ) : activeModule === 'integrations' ? (
+            <SetupView isLive={isLive} onOpenModule={handleSelectModule} onChanged={() => refreshLive(true)} />
+          ) : activeModule === 'devices' ? (
+            <DevicesView isLive={isLive} business={dataset.business} onOpenModule={handleSelectModule} />
+          ) : activeModule === 'imports' ? (
+            <ImportView isLive={isLive} onImported={() => refreshLive(true)} />
+          ) : activeModule === 'alerts' ? (
+            <AlertsView isLive={isLive} role={session.role} onOpenModule={handleSelectModule} />
+          ) : activeModule === 'gst' ? (
+            <GstView isLive={isLive} role={session.role} />
+          ) : activeModule === 'scanner' ? (
+            <ScannerView isLive={isLive} role={session.role} dataset={dataset} onChanged={() => refreshLive(true)} incoming={scanned} onIncomingUsed={clearScanned} onOpenModule={handleSelectModule} />
+          ) : activeModule === 'group' ? (
+            <GroupView isLive={isLive} from={dateBounds.from} to={dateBounds.to} onSwitch={switchBusiness} currentId={authProfile?.activeMembership?.businessId} />
           ) : activeModule === 'team' && authProfile ? (
             <LiveTeamPanel
               currentUserId={authProfile.user.id}
@@ -681,7 +759,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
               onOpenAction={(k) => setActionModal(k)}
               onResetFilters={() => setDateRange('month')}
               onQuickPayInvoice={(id) => {
-                if (isLive) return runLiveAction(() => workspaceApi.payInvoice(id), 'Payment recorded.');
+                if (isLive) return setPayFor(id);
                 return mutate((ds) => {
                   const target = ds.invoices.find((i) => i.id === id);
                   if (!target) return ds;
@@ -689,7 +767,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                   return {
                     ...ds,
                     invoices: ds.invoices.map((i) => (i.id === id ? { ...i, paidAmount: i.total, status: 'Paid' } : i)),
-                    payments: [{ id: `pay-${Date.now()}`, ref: `RCPT-${420 + ds.payments.length}`, date: '2026-12-22', partyName: target.customerName, type: 'Incoming', method: 'Bank Transfer', amount: remaining, allocation: target.number, status: 'Completed' }, ...ds.payments],
+                    payments: [{ id: `pay-${Date.now()}`, ref: `RCPT-${420 + ds.payments.length}`, date: localDate(), partyName: target.customerName, type: 'Incoming', method: 'Bank Transfer', amount: remaining, allocation: target.number, status: 'Completed' }, ...ds.payments],
                   };
                 });
               }}
@@ -777,7 +855,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                 mutate((ds) => ({ ...ds, team: ds.team.map((m) => (m.id === id ? { ...m, status: m.status === 'Suspended' ? 'Active' : 'Suspended' } : m)) }))
               }
               onQuickPayInvoice={(id) => {
-                if (isLive) return runLiveAction(() => workspaceApi.payInvoice(id), 'Invoice marked paid.');
+                if (isLive) return setPayFor(id);
                 return mutate((ds) => {
                   const target = ds.invoices.find((i) => i.id === id);
                   if (!target) return ds;
@@ -785,7 +863,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                   return {
                     ...ds,
                     invoices: ds.invoices.map((i) => (i.id === id ? { ...i, paidAmount: i.total, status: 'Paid' } : i)),
-                    payments: [{ id: `pay-${Date.now()}`, ref: `RCPT-${420 + ds.payments.length}`, date: '2026-12-22', partyName: target.customerName, type: 'Incoming', method: 'Bank Transfer', amount: remaining, allocation: target.number, status: 'Completed' }, ...ds.payments],
+                    payments: [{ id: `pay-${Date.now()}`, ref: `RCPT-${420 + ds.payments.length}`, date: localDate(), partyName: target.customerName, type: 'Incoming', method: 'Bank Transfer', amount: remaining, allocation: target.number, status: 'Completed' }, ...ds.payments],
                   };
                 });
               }}
@@ -893,7 +971,7 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
           return mutate((ds) => ({ ...ds, products: [p, ...ds.products] }));
         }}
         onAddPurchase={(po) => {
-          if (isLive) return runLiveAction(() => workspaceApi.createPurchase({ supplierId: po.supplierId, orderedQty: po.orderedQty, total: po.total, summary: po.summary }), 'Purchase order saved.');
+          if (isLive) return runLiveAction(() => workspaceApi.createPurchase({ supplierId: po.supplierId, productId: po.productId, orderedQty: po.orderedQty, total: po.total, summary: po.summary }), 'Purchase order saved.');
           return mutate((ds) => ({ ...ds, purchases: [po, ...ds.purchases] }));
         }}
         onAddPayment={(pay) => {
@@ -908,6 +986,8 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
                   allocation: pay.allocation,
                   reference: pay.reference,
                   notes: pay.notes,
+                  invoiceId: pay.invoiceId,
+                  purchaseId: pay.purchaseId,
                 }),
               'Payment saved successfully.'
             );
@@ -936,6 +1016,20 @@ export function DashboardApp({ initialSession, authProfile = null, onNavigate, a
         }}
         onAddTeamMember={(m) => mutate((ds) => ({ ...ds, team: [...ds.team, m] }))}
       />
+      {isLive && allowedModules.includes('assistant') && activeModule !== 'assistant' && (
+        <AssistantDock module={activeModule} moduleLabel={activeTitle} role={session.role} canOpen={canOpenModule} onOpenModule={handleSelectModule} />
+      )}
+      {payFor && (
+        <Dialog title={`Payment for ${dataset.invoices.find((i) => i.id === payFor)?.number || 'invoice'}`} onClose={() => setPayFor(null)}>
+          <p className="x-hint">This records the full remaining balance as received. How was it paid?</p>
+          <div className="pay-methods">
+            {[...new Set(['UPI', 'Bank Transfer', 'Cash', 'Card', 'Cheque', 'Other', ...(dataset.masterItems || []).filter((m) => m.kind === 'PAYMENT_METHOD').map((m) => m.value)])].map((m) => (
+              <button key={m} type="button" className="erp-btn" onClick={() => { const id = payFor; setPayFor(null); runLiveAction(() => workspaceApi.payInvoice(id, m), `Payment recorded by ${m}.`); }}>{m}</button>
+            ))}
+          </div>
+        </Dialog>
+      )}
     </div>
+    </AssistantProvider>
   );
 }

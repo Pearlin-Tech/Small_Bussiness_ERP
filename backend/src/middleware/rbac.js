@@ -1,8 +1,8 @@
 export const ROLE_MODULES = {
-  OWNER: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'settings', 'team'],
-  MANAGER: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'purchases', 'suppliers', 'payments', 'expenses', 'reports'],
-  SALES: ['dashboard', 'invoices', 'customers', 'products', 'payments'],
-  PURCHASING: ['dashboard', 'products', 'inventory', 'purchases', 'suppliers', 'expenses'],
+  OWNER: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'settings', 'team', 'activity', 'assistant', 'scanner', 'devices', 'gst', 'alerts', 'imports', 'integrations', 'group'],
+  MANAGER: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'activity', 'assistant', 'scanner', 'devices', 'gst', 'alerts', 'imports'],
+  SALES: ['dashboard', 'invoices', 'customers', 'products', 'payments', 'assistant', 'scanner', 'devices'],
+  PURCHASING: ['dashboard', 'products', 'inventory', 'purchases', 'suppliers', 'expenses', 'assistant', 'scanner', 'devices'],
 };
 
 /**

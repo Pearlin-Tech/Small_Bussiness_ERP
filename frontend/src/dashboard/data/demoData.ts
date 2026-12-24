@@ -2,9 +2,13 @@ import type { BusinessDataset, BusinessId, DateRangeKey, ModuleId, RoleKey } fro
 
 export const ALL_MODULES: { id: ModuleId; label: string; group: 'workspace' | 'sales' | 'operations' | 'finance' | 'admin' }[] = [
   { id: 'dashboard', label: 'Dashboard', group: 'workspace' },
+  { id: 'assistant', label: 'Ask Bizora', group: 'workspace' },
+  { id: 'group', label: 'All businesses', group: 'workspace' },
   { id: 'invoices', label: 'Sales & Invoices', group: 'sales' },
   { id: 'customers', label: 'Customers', group: 'sales' },
   { id: 'products', label: 'Products', group: 'sales' },
+  { id: 'scanner', label: 'Scan & sell', group: 'sales' },
+  { id: 'alerts', label: 'Alerts & campaigns', group: 'sales' },
   { id: 'inventory', label: 'Inventory', group: 'operations' },
   { id: 'warehouses', label: 'Warehouses & BOM', group: 'operations' },
   { id: 'purchases', label: 'Purchases', group: 'operations' },
@@ -13,16 +17,21 @@ export const ALL_MODULES: { id: ModuleId; label: string; group: 'workspace' | 's
   { id: 'expenses', label: 'Expenses', group: 'finance' },
   { id: 'reports', label: 'Reports', group: 'finance' },
   { id: 'accounting', label: 'Accounting & GL', group: 'finance' },
+  { id: 'gst', label: 'GST & e-invoice', group: 'finance' },
   { id: 'payroll', label: 'HR & Payroll', group: 'admin' },
+  { id: 'imports', label: 'Data import', group: 'admin' },
+  { id: 'integrations', label: 'Setup centre', group: 'admin' },
+  { id: 'devices', label: 'Devices', group: 'admin' },
   { id: 'settings', label: 'Settings', group: 'admin' },
+  { id: 'activity', label: 'Activity log', group: 'admin' },
   { id: 'team', label: 'Team Members', group: 'admin' },
 ];
 
 export const ROLE_MODULES: Record<RoleKey, ModuleId[]> = {
-  owner: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'accounting', 'payroll', 'settings', 'team'],
-  manager: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'accounting', 'payroll'],
-  sales: ['dashboard', 'invoices', 'customers', 'products', 'payments'],
-  purchasing: ['dashboard', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'expenses'],
+  owner: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'accounting', 'payroll', 'settings', 'team', 'activity', 'assistant', 'scanner', 'devices', 'gst', 'alerts', 'imports', 'integrations', 'group'],
+  manager: ['dashboard', 'invoices', 'customers', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'payments', 'expenses', 'reports', 'accounting', 'payroll', 'activity', 'assistant', 'scanner', 'devices', 'gst', 'alerts', 'imports'],
+  sales: ['dashboard', 'invoices', 'customers', 'products', 'payments', 'assistant', 'scanner', 'devices'],
+  purchasing: ['dashboard', 'products', 'inventory', 'warehouses', 'purchases', 'suppliers', 'expenses', 'assistant', 'scanner', 'devices'],
 };
 
 export const ROLE_LABEL: Record<RoleKey, string> = {

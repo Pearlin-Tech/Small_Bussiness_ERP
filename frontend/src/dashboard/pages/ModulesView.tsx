@@ -20,6 +20,7 @@ import type {
   InventoryMovementType,
   Invoice,
   ModuleId,
+  Product,
   QuickActionKind,
   RoleKey,
   Supplier,
@@ -124,6 +125,10 @@ export function ModulesView({
   const [custProfileLoading, setCustProfileLoading] = useState(false);
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
   const [movementsTotal, setMovementsTotal] = useState(0);
+  // Live invoice list is paged by the server (one page at a time) instead of slicing the full workspace.
+  const [liveInvoicePage, setLiveInvoicePage] = useState<{ items: Invoice[]; total: number } | null>(null);
+  const [liveProductPage, setLiveProductPage] = useState<{ items: Product[]; total: number } | null>(null);
+  const [liveCustomerPage, setLiveCustomerPage] = useState<{ items: Record<string, any>[]; total: number } | null>(null);
   const [movementsLoading, setMovementsLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -216,6 +221,57 @@ export function ModulesView({
       active = false;
     };
   }, [module, isLive, dataset.products, statusFilter, page, pageSize]);
+
+  React.useEffect(() => {
+    if (module !== 'invoices' || !isLive || statusFilter === 'Overdue') return;
+    let active = true;
+    const serverStatus = ({ Paid: 'PAID', Unpaid: 'UNPAID', Partial: 'PARTIAL', Draft: 'DRAFT', Cancelled: 'CANCELLED' } as Record<string, string>)[statusFilter] || '';
+    workspaceApi
+      .listInvoices({ page, pageSize, status: serverStatus, search: globalSearch.trim() })
+      .then((res: { invoices: Invoice[]; pagination: { total: number } }) => {
+        if (active) setLiveInvoicePage({ items: res.invoices, total: res.pagination.total });
+      })
+      .catch(() => {
+        if (active) setLiveInvoicePage(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [module, isLive, statusFilter, page, pageSize, globalSearch, dataset.invoices]);
+
+  React.useEffect(() => {
+    if (module !== 'products' || !isLive) return;
+    let active = true;
+    const serverStatus = ({ Inactive: 'inactive', Low: 'low_stock', Out: 'out_of_stock', OK: 'in_stock' } as Record<string, string>)[statusFilter] || '';
+    workspaceApi
+      .listProducts({ page, pageSize, status: serverStatus || 'all', category: categoryFilter === 'All' ? '' : categoryFilter, search: globalSearch.trim() })
+      .then((res: { products: Product[]; pagination: { total: number } }) => {
+        if (active) setLiveProductPage({ items: res.products, total: res.pagination.total });
+      })
+      .catch(() => {
+        if (active) setLiveProductPage(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [module, isLive, statusFilter, categoryFilter, page, pageSize, globalSearch, dataset.products]);
+
+  React.useEffect(() => {
+    if (module !== 'customers' || !isLive) return;
+    let active = true;
+    const serverStatus = ({ Due: 'due', Settled: 'settled', Archived: 'archived' } as Record<string, string>)[statusFilter] || 'active';
+    workspaceApi
+      .listCustomers({ page, pageSize, status: serverStatus, search: globalSearch.trim() })
+      .then((res: { customers: Record<string, any>[]; pagination: { total: number } }) => {
+        if (active) setLiveCustomerPage({ items: res.customers, total: res.pagination.total });
+      })
+      .catch(() => {
+        if (active) setLiveCustomerPage(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [module, isLive, statusFilter, page, pageSize, globalSearch, dataset.customers, dataset.invoices, dataset.payments]);
 
   React.useEffect(() => {
     if (module !== 'customers' || !isLive) return;
@@ -450,6 +506,11 @@ export function ModulesView({
     [dataset.invoices, statusFilter, q]
   );
 
+  const useLiveInvoices = isLive && statusFilter !== 'Overdue' && liveInvoicePage !== null;
+  const invoiceSource: Invoice[] = useLiveInvoices ? liveInvoicePage!.items : invoices;
+  const invoiceSliceStart = useLiveInvoices ? 0 : (page - 1) * pageSize;
+  const invoiceSliceEnd = useLiveInvoices ? undefined : page * pageSize;
+
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(dataset.products.map((p) => p.category)))],
     [dataset.products]
@@ -469,6 +530,12 @@ export function ModulesView({
       }),
     [dataset.products, statusFilter, categoryFilter, q]
   );
+
+  const useLiveProducts = isLive && liveProductPage !== null;
+  const productSource: Product[] = useLiveProducts ? liveProductPage!.items : products;
+  const productSliceStart = useLiveProducts ? 0 : (page - 1) * pageSize;
+  const productSliceEnd = useLiveProducts ? undefined : page * pageSize;
+
 
   /* =====================================================================
    * 1. SALES & INVOICES — Split Pane + Live Paper Invoice Preview on Hover
@@ -556,13 +623,13 @@ export function ModulesView({
                   </tr>
                 </thead>
                 <tbody>
-                  {sortList(invoices, (i) =>
+                  {sortList(invoiceSource, (i) =>
                     sortKey === 'number' ? i.number
                     : sortKey === 'customer' ? i.customerName
                     : sortKey === 'date' ? i.date
                     : sortKey === 'status' ? i.status
                     : i.total
-                  ).slice((page - 1) * pageSize, page * pageSize).map((inv) => {
+                  ).slice(invoiceSliceStart, invoiceSliceEnd).map((inv) => {
                     const active = previewInv?.id === inv.id;
                     return (
                       <tr
@@ -586,7 +653,7 @@ export function ModulesView({
                 </tbody>
               </table>
             </div>
-            <PaginationBar page={page} pageSize={pageSize} total={invoices.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
+            <PaginationBar page={page} pageSize={pageSize} total={useLiveInvoices ? liveInvoicePage!.total : invoices.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
           </section>
 
           {/* Sticky Live Paper Invoice Preview */}
@@ -723,16 +790,17 @@ export function ModulesView({
                           onClick={async () => {
                             setPayLinkBusy(true);
                             try {
-                              const ord = await workspaceApi.createRazorpayOrder(previewInv.id);
-                              setPayLinkInfo({ invId: previewInv.id, tone: 'ok', message: `Payment order ${ord.orderId} created (${formatINR(ord.amount / 100)}). Ready for checkout.` });
+                              const link = await workspaceApi.createPaymentLink(previewInv.id);
+                              const copied = await navigator.clipboard.writeText(link.url).then(() => true, () => false);
+                              setPayLinkInfo({ invId: previewInv.id, tone: 'ok', message: `${copied ? 'Link copied. ' : ''}Send this to the customer to pay ${formatINR(link.amount)}: ${link.url}` });
                             } catch (err: any) {
-                              setPayLinkInfo({ invId: previewInv.id, tone: 'err', message: err?.message || 'Payment gateway keys are pending in backend .env.' });
+                              setPayLinkInfo({ invId: previewInv.id, tone: 'err', message: err?.message || 'Could not create the payment link.' });
                             } finally {
                               setPayLinkBusy(false);
                             }
                           }}
                         >
-                          Pay Order
+                          Payment link
                         </button>
                       )}
                       {onCancelInvoice && (role === 'owner' || role === 'manager') && (
@@ -746,6 +814,10 @@ export function ModulesView({
                     type="button"
                     className="erp-btn"
                     onClick={() => {
+                      if (isLive) {
+                        workspaceApi.downloadInvoicePdf(previewInv.id, previewInv.number).catch((e: Error) => window.alert(`Could not create PDF: ${e.message}`));
+                        return;
+                      }
                       const cust = dataset.customers.find((c) => c.id === previewInv.customerId) || null;
                       const ok = printInvoicePdf(previewInv, dataset.business, cust);
                       if (!ok) setPrintInv(previewInv);
@@ -941,6 +1013,10 @@ export function ModulesView({
                   type="button"
                   className="erp-btn erp-btn--primary"
                   onClick={() => {
+                    if (isLive) {
+                      workspaceApi.downloadInvoicePdf(printInv.id, printInv.number).catch((e: Error) => window.alert(`Could not create PDF: ${e.message}`));
+                      return;
+                    }
                     const cust = dataset.customers.find((c) => c.id === printInv.customerId) || null;
                     printInvoicePdf(printInv, dataset.business, cust);
                   }}
@@ -986,6 +1062,27 @@ export function ModulesView({
       if (statusFilter === 'Settled') return c.due === 0;
       return true;
     });
+
+    // Live workspaces page the table on the server; each row reuses the local ledger when it exists.
+    const useLiveCustomers = isLive && liveCustomerPage !== null;
+    const customerTableRows = (useLiveCustomers
+      ? liveCustomerPage!.items.map((s) => {
+          const local = allRows.find((r) => r.id === s.id);
+          if (local) return local;
+          return {
+            ...s,
+            due: s.outstandingBalance ?? 0,
+            utilPct: s.utilizationPct ?? 0,
+            ltv: s.totalBilled ?? 0,
+            completedReceived: s.totalReceived ?? 0,
+            opening: s.openingBalance ?? 0,
+            custInvoices: [],
+            custReceipts: [],
+          };
+        })
+      : rows) as typeof allRows;
+    const customerSliceStart = useLiveCustomers ? 0 : (page - 1) * pageSize;
+    const customerSliceEnd = useLiveCustomers ? undefined : page * pageSize;
 
     const previewCust = rows.find((c) => c.id === hoverCustId) || rows[0] || null;
     const totalReceivables = activeRows.reduce((s, c) => s + c.due, 0);
@@ -1066,12 +1163,12 @@ export function ModulesView({
                   </tr>
                 </thead>
                 <tbody>
-                  {sortList(rows, (c) =>
+                  {sortList(customerTableRows, (c) =>
                     sortKey === 'name' ? c.name
                     : sortKey === 'city' ? c.city || ''
                     : sortKey === 'util' ? c.utilPct
                     : c.due
-                  ).slice((page - 1) * pageSize, page * pageSize).map((c) => {
+                  ).slice(customerSliceStart, customerSliceEnd).map((c) => {
                     const active = previewCust?.id === c.id;
                     const barColor = c.utilPct > 65 ? '#EF4444' : c.utilPct > 25 ? '#F59E0B' : '#10B981';
                     return (
@@ -1117,7 +1214,7 @@ export function ModulesView({
                 </tbody>
               </table>
             </div>
-            <PaginationBar page={page} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
+            <PaginationBar page={page} pageSize={pageSize} total={useLiveCustomers ? liveCustomerPage!.total : rows.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
           </section>
 
           <aside className="erp-inspector" aria-label="Customer account dossier">
@@ -1450,12 +1547,12 @@ export function ModulesView({
                   </tr>
                 </thead>
                 <tbody>
-                  {sortList(products, (p) =>
+                  {sortList(productSource, (p) =>
                     sortKey === 'name' ? p.name
                     : sortKey === 'category' ? p.category
                     : sortKey === 'price' ? p.unitPrice
                     : p.stock
-                  ).slice((page - 1) * pageSize, page * pageSize).map((p) => {
+                  ).slice(productSliceStart, productSliceEnd).map((p) => {
                     const active = previewProd?.id === p.id;
                     const st = p.stock === 0 ? 'Out of stock' : p.stock <= p.threshold ? 'Low stock' : 'In stock';
                     const cls = p.stock === 0 ? 'erp-badge--bad' : p.stock <= p.threshold ? 'erp-badge--warn' : 'erp-badge--ok';
@@ -1492,7 +1589,7 @@ export function ModulesView({
                 </tbody>
               </table>
             </div>
-            <PaginationBar page={page} pageSize={pageSize} total={products.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
+            <PaginationBar page={page} pageSize={pageSize} total={useLiveProducts ? liveProductPage!.total : products.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
           </section>
 
           <aside className="erp-inspector" aria-label="Product SKU preview">
@@ -2414,6 +2511,11 @@ export function ModulesView({
     };
 
     const exportCurrent = () => {
+      // Live workspaces export from the server so the CSV matches persisted transaction values.
+      if (isLive) {
+        workspaceApi.downloadReportCsv(reportTab).catch((e: Error) => window.alert(`Could not export report: ${e.message}`));
+        return;
+      }
       const r = getReportData();
       downloadCSV(`${dataset.business.id}-${reportTab}.csv`, r.columns, r.rows);
     };

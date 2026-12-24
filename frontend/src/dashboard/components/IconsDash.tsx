@@ -109,6 +109,51 @@ export const DashIcon = {
       <path d="M18 8h3M19.5 6.5v3" />
     </svg>
   ),
+  assistant: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 4v-4h-1A1.5 1.5 0 0 1 4 14.5Z" /><path d="M8 8.5h8M8 11.5h5" />
+    </svg>
+  ),
+  scanner: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3" /><path d="M8 9v6M11 9v6M13.5 9v6M16 9v6" />
+    </svg>
+  ),
+  gst: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M6 3h9l4 4v14H6Z" /><path d="M15 3v4h4M9.5 16.5l5-5M9.7 11.7h.01M14.4 16.4h.01" />
+    </svg>
+  ),
+  alerts: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M4 10v4l11 5V5Z" /><path d="M4 10H3v4h1M18 9.5a4 4 0 0 1 0 5M7 15.5V20h3v-3" />
+    </svg>
+  ),
+  imports: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M12 15V4M8 8l4-4 4 4" /><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+    </svg>
+  ),
+  integrations: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0ZM12 16v5" />
+    </svg>
+  ),
+  devices: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M7 9V4h10v5M6 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-2" /><path d="M7 14h10v6H7ZM16.5 11.5h.01" />
+    </svg>
+  ),
+  group: (s = 18) => (
+    <svg {...p(s)}>
+      <path d="M3 20V9l5-3v14M8 20V4l7 3v13M15 20v-9l6 2v7M2 20h20" />
+    </svg>
+  ),
+  activity: (s = 18) => (
+    <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
+    </svg>
+  ),
   payroll: (s = 18) => (
     <svg {...p(s)}>
       <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -231,5 +276,7 @@ export const DashIcon = {
 };
 
 export function ModuleIcon({ id, size = 18 }: { id: ModuleId; size?: number }) {
-  return DashIcon[id](size);
+  // Fall back to the dashboard icon so a module without its own icon can never crash the sidebar.
+  const icon = DashIcon[id] ?? DashIcon.dashboard;
+  return icon(size);
 }

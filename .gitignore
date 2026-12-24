@@ -11,3 +11,6 @@ Small_Business_ERP_Technical_Scope.docx
 ~$*.docx
 
 ~$*.docx
+
+# Database backups contain customer data
+backups/

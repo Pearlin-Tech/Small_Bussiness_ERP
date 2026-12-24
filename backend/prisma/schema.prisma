@@ -47,15 +47,6 @@ enum PaymentType {
   OUTGOING
 }
 
-enum PaymentMethod {
-  UPI
-  BANK_TRANSFER
-  CASH
-  CARD
-  CHEQUE
-  OTHER
-}
-
 enum PaymentStatus {
   COMPLETED
   REVERSED
@@ -114,6 +105,8 @@ model Business {
   razorpayKeyId            String?              // Publishable Key ID only (secret lives in backend env)
   autoPayQrOnInvoice       Boolean              @default(true)
   autoMarkPaidOnWebhook    Boolean              @default(false)
+  stateCode                String?              // GST state code, e.g. 24 (Gujarat)
+  pincode                  String?
   createdAt                DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 
@@ -128,6 +121,14 @@ model Business {
   allocations    PaymentAllocation[]
   expenses       Expense[]
   masterItems    MasterDataItem[]
+  auditEvents    AuditEvent[]
+  integrations   IntegrationSetting[]
+  alertRules     AlertRule[]
+  messageLogs    MessageLog[]
+  campaigns      Campaign[]
+  importJobs     ImportJob[]
+  knowledgeDocs  KnowledgeDoc[]
+  aiQueries      AiQuery[]
 }
 
 model BusinessMembership {
@@ -175,6 +176,9 @@ model Customer {
   notes          String?
   creditLimitP   Int       @default(0) // paise
   openingBalP    Int       @default(0) // paise
+  stateCode      String?   // GST place of supply
+  pincode        String?
+  marketingOptIn Boolean   @default(false) // campaigns are sent only to customers who agreed
   archived       Boolean   @default(false)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -224,6 +228,7 @@ model Product {
   taxRate     Int                 @default(18)
   stock       Int                 @default(0)
   threshold   Int                 @default(5)
+  hsnCode     String?             // HSN / SAC for GST returns
   imageUrl    String?
   qrCode      String?
   active      Boolean             @default(true)
@@ -322,6 +327,8 @@ model Invoice {
   status       InvoiceStatus @default(DRAFT)
   notes          String?
   cancelReason   String?
+  irn            String?   // e-invoice reference returned by the IRP
+  ewayBillNo     String?
   idempotencyKey String?
   createdById    String?
   createdByName  String?
@@ -361,7 +368,7 @@ model Payment {
   date       DateTime      @default(now())
   partyName  String
   type       PaymentType
-  method     PaymentMethod
+  method     String       @default("Bank Transfer") // label from the business payment-method list
   amountP       Int           // paise
   allocation    String? // Legacy display note
   reference     String?
@@ -662,4 +669,150 @@ model JournalLine {
 
   @@index([entryId])
   @@index([accountId])
+}
+
+// Append-only record of every successful create / update / delete made through the API.
+model AuditEvent {
+  id          String   @id @default(cuid())
+  businessId  String
+  userId      String?
+  userName    String?
+  method      String   // POST | PATCH | DELETE
+  route       String   // e.g. /api/invoices/:id/issue
+  path        String   // concrete path called
+  status      Int      // HTTP status returned
+  createdAt   DateTime @default(now())
+
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+}
+
+// Per-business integration values. Secrets are stored encrypted (AES-256-GCM) and never returned by the API.
+model IntegrationSetting {
+  id         String   @id @default(cuid())
+  businessId String
+  key        String   // e.g. RAZORPAY_KEY_SECRET, EMAIL_PROVIDER
+  value      String   // plain text, or cipher text when secret = true
+  secret     Boolean  @default(false)
+  hint       String?  // last 4 characters, for display
+  updatedAt  DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, key])
+}
+
+model AlertRule {
+  id               String   @id @default(cuid())
+  businessId       String
+  kind             String   // OVERDUE_REMINDER | LOW_STOCK_DIGEST | PAYMENT_CONFIRMATION
+  enabled          Boolean  @default(false)
+  channels         String[] @default(["EMAIL"])
+  subject          String
+  body             String
+  repeatDays       Int      @default(7)
+  whatsappTemplate String?
+  updatedAt        DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, kind])
+}
+
+// One row per message attempt. dedupeKey stops the scheduler sending the same reminder twice.
+model MessageLog {
+  id         String   @id @default(cuid())
+  businessId String
+  campaignId String?
+  kind       String
+  channel    String   // EMAIL | WHATSAPP | SMS
+  recipient  String
+  partyName  String?
+  subject    String?
+  body       String
+  status     String   @default("PENDING") // PENDING | SENT | FAILED | SKIPPED
+  error      String?
+  dedupeKey  String
+  createdAt  DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, dedupeKey])
+  @@index([businessId, createdAt])
+}
+
+model Campaign {
+  id               String    @id @default(cuid())
+  businessId       String
+  name             String
+  channel          String
+  audience         String    @default("OPTED_IN") // OPTED_IN | OPTED_IN_DUE
+  subject          String?
+  body             String
+  whatsappTemplate String?
+  status           String    @default("DRAFT") // DRAFT | SCHEDULED | SENDING | SENT
+  scheduledAt      DateTime?
+  sentCount        Int       @default(0)
+  failedCount      Int       @default(0)
+  createdByName    String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@index([status, scheduledAt])
+}
+
+model ImportJob {
+  id            String   @id @default(cuid())
+  businessId    String
+  kind          String   // customers | suppliers | products
+  fileName      String?
+  created       Int      @default(0)
+  updated       Int      @default(0)
+  skipped       Int      @default(0)
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+}
+
+// Notes and policies the assistant may quote. An empty roles list means every role can read it.
+model KnowledgeDoc {
+  id            String   @id @default(cuid())
+  businessId    String
+  title         String
+  content       String
+  roles         String[] @default([])
+  createdByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model AiQuery {
+  id             String   @id @default(cuid())
+  businessId     String
+  userId         String
+  conversationId String
+  question       String
+  answer         String
+  outcome        String   // ANSWERED | EXTRACTED | DECLINED | FAILED
+  reason         String?
+  sources        Json     @default("[]")
+  inputTokens    Int      @default(0)
+  outputTokens   Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt])
+  @@index([userId, conversationId, createdAt])
 }

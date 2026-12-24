@@ -27,5 +27,11 @@
         "service": "frontend"
       }
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/run",
+      "schedule": "30 3 * * *"
+    }
   ]
 }

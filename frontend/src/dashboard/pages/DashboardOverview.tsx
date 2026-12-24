@@ -163,6 +163,7 @@ export function DashboardOverview({
       }));
   }, [issuedInvoices, filteredExpenses]);
 
+  const overdueCount = dataset.invoices.filter((i) => i.isOverdue).length;
   const salesSpark = useMemo(() => chartSeries.map((d) => d.sales), [chartSeries]);
 
   const expenseBreakdown = useMemo(() => {
@@ -270,8 +271,8 @@ export function DashboardOverview({
             value: totalSales,
             currency: true,
             sub: `${issuedInvoices.length} issued invoices`,
-            delta: '+14.9%',
-            tone: 'erp-delta--up',
+            delta: totalSales > 0 ? `${Math.round((issuedInvoices.reduce((s, i) => s + Math.min(i.paidAmount, i.total), 0) / totalSales) * 100)}% collected` : 'No sales yet',
+            tone: totalSales > 0 ? 'erp-delta--up' : 'erp-delta--warn',
             info: 'Total value of issued invoices (excluding drafts) in the selected date range.',
           },
           {
@@ -280,8 +281,8 @@ export function DashboardOverview({
             value: grossProfit,
             currency: true,
             sub: `Margin ${grossMargin}%`,
-            delta: `${grossMargin}%`,
-            tone: 'erp-delta--up',
+            delta: grossProfit >= 0 ? 'Surplus' : 'Loss',
+            tone: grossProfit >= 0 ? 'erp-delta--up' : 'erp-delta--warn',
             info: 'Issued sales minus posted operating expenses in the selected period.',
           },
           {
@@ -290,8 +291,8 @@ export function DashboardOverview({
             value: receivables,
             currency: true,
             sub: `${dataset.invoices.filter((i) => i.status === 'Unpaid' || i.status === 'Partial').length} open invoices`,
-            delta: 'Pending',
-            tone: 'erp-delta--warn',
+            delta: overdueCount ? `${overdueCount} overdue` : receivables > 0 ? 'Not yet due' : 'All clear',
+            tone: overdueCount ? 'erp-delta--warn' : 'erp-delta--up',
             info: 'Total unpaid balance across issued customer invoices.',
           },
           {
@@ -300,8 +301,8 @@ export function DashboardOverview({
             value: payables,
             currency: true,
             sub: `${dataset.purchases.filter((p) => p.total > p.paidAmount).length} open POs`,
-            delta: 'Due soon',
-            tone: 'erp-delta--warn',
+            delta: payables > 0 ? 'To pay' : 'All clear',
+            tone: payables > 0 ? 'erp-delta--warn' : 'erp-delta--up',
             info: 'Remaining balance owed to suppliers on open purchase orders.',
           },
         ].map((card, idx) => (

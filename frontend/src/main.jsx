@@ -6,14 +6,19 @@ import './styles/home.css';
 import './styles/auth.css';
 import './styles/dashboard.css';
 import './styles/pwa.css';
+import './styles/loader.css';
+import './styles/extras.css';
 import { HomePage } from './pages/HomePage';
 import { ReviewsPage } from './pages/ReviewsPage';
 import { AuthPage } from './pages/AuthPage';
 import { SetupBusinessScreen, SuspendedScreen, VerifyEmailScreen } from './pages/OnboardingScreens';
 import { DashboardApp } from './dashboard/pages/DashboardApp';
 import { RouteTransition } from './components/RouteTransition';
+import { WorkspaceLoader } from './components/WorkspaceLoader';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { OfflineBanner, UpdateBanner } from './components/PwaControls';
 import { registerPwaServiceWorker } from './lib/pwa';
+import { applySeo } from './lib/seo';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 function AuthOrRedirect({ mode, onNavigate }) {
@@ -36,13 +41,7 @@ function ProtectedWorkspace({ onNavigate }) {
   const { fbUser, profile, authReady, profileLoading, profileError, reloadProfile, signOut } = useAuth();
 
   if (!authReady || profileLoading) {
-    return (
-      <div className="pine-shell" style={{ display: 'grid', placeItems: 'center' }}>
-        <div style={{ textAlign: 'center', color: '#3a423e', fontFamily: 'var(--font-sans)' }}>
-          <strong>Loading your workspace…</strong>
-        </div>
-      </div>
-    );
+    return <WorkspaceLoader variant="workspace" />;
   }
 
   if (!fbUser) {
@@ -164,6 +163,10 @@ function App() {
     timersRef.current = [t1, t2];
   }, []);
 
+  useEffect(() => {
+    applySeo(pathname);
+  }, [pathname]);
+
   const renderPage = () => {
     if (pathname === '/app' || pathname.startsWith('/app/')) {
       return <ProtectedWorkspace onNavigate={navigate} />;
@@ -198,9 +201,11 @@ registerPwaServiceWorker();
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(
   <React.StrictMode>
-    <AuthProvider>
-      <App />
-    </AuthProvider>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </AppErrorBoundary>
   </React.StrictMode>
 );
 

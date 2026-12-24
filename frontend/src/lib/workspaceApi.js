@@ -1,4 +1,4 @@
-import { apiFetch } from './api';
+import { apiDownload, apiFetch, apiStream } from './api';
 
 const toQs = (params = {}) => {
   const qs = new URLSearchParams(
@@ -35,14 +35,14 @@ export const workspaceApi = {
   receivePurchase: (id, mode, extra = {}) => apiFetch(`/api/purchases/${id}/receive`, { method: 'POST', body: { mode, ...extra } }),
   listInvoices: (params = {}) => apiFetch(`/api/invoices${toQs(params)}`),
   getInvoice: (id) => apiFetch(`/api/invoices/${id}`),
-  createInvoice: (body) => apiFetch('/api/invoices', { method: 'POST', body }),
+  createInvoice: (body, key) => apiFetch('/api/invoices', { method: 'POST', body, headers: key ? { 'Idempotency-Key': key } : {} }),
   updateDraftInvoice: (id, body) => apiFetch(`/api/invoices/${id}`, { method: 'PATCH', body }),
   deleteDraftInvoice: (id) => apiFetch(`/api/invoices/${id}`, { method: 'DELETE' }),
   issueInvoice: (id, warehouseId) => apiFetch(`/api/invoices/${id}/issue`, { method: 'POST', body: warehouseId ? { warehouseId } : {} }),
-  payInvoice: (id) => apiFetch(`/api/invoices/${id}/pay`, { method: 'POST' }),
+  payInvoice: (id, method) => apiFetch(`/api/invoices/${id}/pay`, { method: 'POST', body: { method } }),
   cancelInvoice: (id, reason) => apiFetch(`/api/invoices/${id}/cancel`, { method: 'POST', body: { reason } }),
   listPayments: (params = {}) => apiFetch(`/api/payments${toQs(params)}`),
-  createPayment: (body) => apiFetch('/api/payments', { method: 'POST', body }),
+  createPayment: (body, key) => apiFetch('/api/payments', { method: 'POST', body, headers: key ? { 'Idempotency-Key': key } : {} }),
   reversePayment: (id) => apiFetch(`/api/payments/${id}/reverse`, { method: 'POST' }),
   listExpenses: (params = {}) => apiFetch(`/api/expenses${toQs(params)}`),
   createExpense: (body) => apiFetch('/api/expenses', { method: 'POST', body }),
@@ -53,6 +53,10 @@ export const workspaceApi = {
   deleteMasterData: (id) => apiFetch(`/api/master-data/${id}`, { method: 'DELETE' }),
   updateBusiness: (body) => apiFetch('/api/business/profile', { method: 'PATCH', body }),
   getReport: (kind, params = {}) => apiFetch(`/api/reports/${kind}${toQs(params)}`),
+  listActivity: (limit = 100) => apiFetch(`/api/activity${toQs({ limit })}`),
+  downloadInvoicePdf: (id, number) => apiDownload(`/api/invoices/${id}/pdf`, `${number}.pdf`),
+  downloadReportCsv: (kind, params = {}) =>
+    apiDownload(`/api/reports/${kind}${toQs({ ...params, format: 'csv' })}`, `bizora-${kind}-report.csv`),
   getGatewayStatus: () => apiFetch('/api/payments/gateway-status'),
   getInvoiceUpiLink: (id) => apiFetch(`/api/invoices/${id}/upi-link`),
   confirmInvoiceUpiPayment: (id, body) => apiFetch(`/api/invoices/${id}/upi-confirm`, { method: 'POST', body }),
@@ -74,4 +78,44 @@ export const workspaceApi = {
   accountingOverview: () => apiFetch('/api/accounting/overview'),
   addAccount: (body) => apiFetch('/api/accounting/accounts', { method: 'POST', body }),
   postJournal: (body) => apiFetch('/api/accounting/journals', { method: 'POST', body }),
+
+  integrations: () => apiFetch('/api/integrations'),
+  saveIntegrations: (body) => apiFetch('/api/integrations', { method: 'PATCH', body }),
+  connectAssistant: (body) => apiFetch('/api/integrations/assistant-key', { method: 'POST', body }),
+  verifyIntegration: (service) => apiFetch(`/api/integrations/verify/${service}`, { method: 'POST' }),
+  geminiModels: () => apiFetch('/api/integrations/gemini-models'),
+  waTemplates: () => apiFetch('/api/integrations/whatsapp/templates'),
+  submitWaTemplates: () => apiFetch('/api/integrations/whatsapp/templates', { method: 'POST' }),
+  testChannel: (body) => apiFetch('/api/integrations/test', { method: 'POST', body }),
+  createPaymentLink: (invoiceId) => apiFetch(`/api/integrations/payment-link/${invoiceId}`, { method: 'POST' }),
+
+  assistant: () => apiFetch('/api/assistant'),
+  askAssistant: (body, signal) => apiStream('/api/assistant/ask', body, signal),
+  addNote: (body) => apiFetch('/api/assistant/notes', { method: 'POST', body }),
+  deleteNote: (id) => apiFetch(`/api/assistant/notes/${id}`, { method: 'DELETE' }),
+
+  importHistory: () => apiFetch('/api/imports/history'),
+  previewImport: (kind, body) => apiFetch(`/api/imports/${kind}/preview`, { method: 'POST', body }),
+  commitImport: (kind, body) => apiFetch(`/api/imports/${kind}/commit`, { method: 'POST', body }),
+
+  alerts: () => apiFetch('/api/alerts'),
+  saveAlertRule: (kind, body) => apiFetch(`/api/alerts/rules/${kind}`, { method: 'PUT', body }),
+  alertTick: () => apiFetch('/api/alerts/tick', { method: 'POST' }),
+  runAlerts: () => apiFetch('/api/alerts/run', { method: 'POST' }),
+  setConsent: (id, optIn) => apiFetch(`/api/alerts/consent/${id}`, { method: 'PATCH', body: { optIn } }),
+  createCampaign: (body) => apiFetch('/api/alerts/campaigns', { method: 'POST', body }),
+  campaignAudience: (id) => apiFetch(`/api/alerts/campaigns/${id}/audience`),
+  testCampaign: (id, to) => apiFetch(`/api/alerts/campaigns/${id}/test`, { method: 'POST', body: { to } }),
+  sendCampaign: (id) => apiFetch(`/api/alerts/campaigns/${id}/send`, { method: 'POST' }),
+  deleteCampaign: (id) => apiFetch(`/api/alerts/campaigns/${id}`, { method: 'DELETE' }),
+
+  gstSummary: (period) => apiFetch(`/api/gst/summary${toQs({ period })}`),
+  downloadGstr1: (period) => apiDownload(`/api/gst/gstr1.json${toQs({ period })}`, `GSTR1-${period}.json`),
+  downloadEInvoice: (id, number) => apiDownload(`/api/gst/invoices/${id}/einvoice.json`, `einvoice-${number}.json`),
+  downloadEway: (id, number, t) => apiDownload(`/api/gst/invoices/${id}/eway.json${toQs(t)}`, `ewaybill-${number}.json`),
+  saveGstRefs: (id, body) => apiFetch(`/api/gst/invoices/${id}/references`, { method: 'PATCH', body }),
+  gstCustomer: (id) => apiFetch(`/api/gst/details/customer/${id}`),
+  saveGstDetails: (scope, id, body) => apiFetch(`/api/gst/details/${scope}${id ? `/${id}` : ''}`, { method: 'PATCH', body }),
+
+  groupOverview: (params = {}) => apiFetch(`/api/group/overview${toQs(params)}`),
 };

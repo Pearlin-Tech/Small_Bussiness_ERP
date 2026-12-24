@@ -1,0 +1,5 @@
+# Bizora robots policy. The private workspace and API are never indexed.
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /api/

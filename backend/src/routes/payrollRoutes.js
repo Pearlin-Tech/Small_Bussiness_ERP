@@ -1,4 +1,5 @@
 import express from 'express';
+import { nextDocumentNumber } from '../lib/sequence.js';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireFirebaseAuth } from '../middleware/auth.js';
@@ -295,6 +296,7 @@ payrollRouter.post('/runs', async (req, res) => {
 payrollRouter.post('/runs/:id/post', async (req, res) => {
   try {
     await prisma.$transaction(async (tx) => {
+      await tx.business.update({ where: { id: req.auth.businessId }, data: { updatedAt: new Date() }, select: { id: true } });
       const run = await tx.payrollRun.findFirst({ where: { id: req.params.id, businessId: req.auth.businessId } });
       if (!run) throw Object.assign(new Error('Payroll run not found.'), { status: 404 });
       if (run.status === 'POSTED') throw Object.assign(new Error('Payroll run is already posted.'), { status: 409 });
@@ -305,11 +307,11 @@ payrollRouter.post('/runs/:id/post', async (req, res) => {
       });
       if (guard.count === 0) throw Object.assign(new Error('Payroll run was already posted.'), { status: 409 });
 
-      const expCount = await tx.expense.count({ where: { businessId: req.auth.businessId } });
+      const { number: expNumber } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'expense', field: 'number', prefix: 'EXP-' });
       const expense = await tx.expense.create({
         data: {
           businessId: req.auth.businessId,
-          number: `EXP-${String(expCount + 1).padStart(4, '0')}`,
+          number: expNumber,
           category: 'Payroll',
           vendor: `Staff Payroll (${run.month})`,
           method: 'Bank Transfer',

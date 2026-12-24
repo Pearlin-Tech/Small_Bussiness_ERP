@@ -1,4 +1,5 @@
 import express from 'express';
+import { nextDocumentNumber } from '../lib/sequence.js';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireFirebaseAuth } from '../middleware/auth.js';
@@ -215,8 +216,8 @@ accountingRouter.post('/journals', async (req, res) => {
     }
 
     const entry = await prisma.$transaction(async (tx) => {
-      const count = await tx.journalEntry.count({ where: { businessId: req.auth.businessId } });
-      const number = `JE-${String(count + 1).padStart(4, '0')}`;
+      await tx.business.update({ where: { id: req.auth.businessId }, data: { updatedAt: new Date() }, select: { id: true } });
+      const { number } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'journalEntry', field: 'number', prefix: 'JE-' });
       return tx.journalEntry.create({
         data: {
           businessId: req.auth.businessId,

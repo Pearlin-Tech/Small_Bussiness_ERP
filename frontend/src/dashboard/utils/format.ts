@@ -70,5 +70,6 @@ export function getInitials(name: string): string {
 }
 
 export function todayISO(): string {
-  return '2026-12-22';
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { auditMutations } from './src/middleware/audit.js';
 import crypto from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
@@ -11,6 +12,15 @@ import { erpRouter } from './src/routes/erpRoutes.js';
 import { payrollRouter } from './src/routes/payrollRoutes.js';
 import { warehouseRouter } from './src/routes/warehouseRoutes.js';
 import { accountingRouter } from './src/routes/accountingRoutes.js';
+import { integrationRouter } from './src/routes/integrationRoutes.js';
+import { importRouter } from './src/routes/importRoutes.js';
+import { alertRouter } from './src/routes/alertRoutes.js';
+import { gstRouter } from './src/routes/gstRoutes.js';
+import { groupRouter } from './src/routes/groupRoutes.js';
+import { assistantRouter } from './src/routes/assistantRoutes.js';
+import { settleRazorpayEvent, validSignature } from './src/lib/razorpay.js';
+import { loadSettings, setInternal } from './src/lib/integrations.js';
+import { runScheduler } from './src/lib/alerts.js';
 import { buildInviteEmailHtml, sendMail } from './src/lib/mailer.js';
 import { createRateLimiter } from './src/middleware/rateLimit.js';
 
@@ -56,6 +66,7 @@ app.use((req, res, next) => {
 });
 
 // Rate limiting across all /api routes (120 req/min per IP)
+app.use('/api', auditMutations);
 app.use('/api', createRateLimiter({ windowMs: 60_000, max: 120 }));
 // Tighter limit on sensitive OTP deletion routes (10 req / 15 min per IP)
 app.use('/api/danger', createRateLimiter({ windowMs: 15 * 60_000, max: 10, message: 'Too many verification attempts. Wait 15 minutes.' }));
@@ -207,7 +218,7 @@ app.all('/api/auth/google', legacyAuthDisabled);
 // PHASE 1: Identity, Onboarding, Business Profile & Team Members
 // ---------------------------------------------------------------------------
 
-function formatBusinessBasic(b) {
+function formatBusinessBasic(b, role) {
   return {
     id: b.id,
     name: b.name,
@@ -232,9 +243,11 @@ function formatBusinessBasic(b) {
     bankAccountName: b.bankAccountName || '',
     bankAccountNo: b.bankAccountNo || '',
     bankIfsc: b.bankIfsc || '',
-    razorpayKeyId: b.razorpayKeyId || '',
     autoPayQrOnInvoice: b.autoPayQrOnInvoice !== false,
-    autoMarkPaidOnWebhook: Boolean(b.autoMarkPaidOnWebhook),
+    // Payment-gateway configuration is owner-only.
+    ...(role === 'OWNER'
+      ? { razorpayKeyId: b.razorpayKeyId || '', autoMarkPaidOnWebhook: Boolean(b.autoMarkPaidOnWebhook) }
+      : {}),
   };
 }
 
@@ -265,7 +278,7 @@ app.get('/api/me', requireFirebaseAuth, (req, res) => {
           role: membership.role,
           status: membership.status,
           modules: membership.modules.length ? membership.modules : ROLE_MODULES[membership.role] || [],
-          business: formatBusinessBasic(membership.business),
+          business: formatBusinessBasic(membership.business, membership.role),
         }
       : null,
   });
@@ -359,7 +372,7 @@ app.post('/api/businesses/setup', requireFirebaseAuth, async (req, res) => {
 
 // Basic Business Profile: readable by ALL active roles (needed for invoices & POs), editable by OWNER only.
 app.get('/api/business/profile', requireFirebaseAuth, requireActiveMembership, (req, res) => {
-  res.json({ business: formatBusinessBasic(req.auth.membership.business) });
+  res.json({ business: formatBusinessBasic(req.auth.membership.business, req.auth.role) });
 });
 
 const businessPatchSchema = z.object({
@@ -420,83 +433,37 @@ app.get('/api/payments/gateway-status', requireFirebaseAuth, requireActiveMember
   });
 });
 
-// Server-to-server Razorpay webhook (HMAC-SHA256 verified, idempotent auto-settlement)
-app.post('/api/payments/razorpay/webhook', async (req, res) => {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) {
-    return res.status(503).json({ error: 'WEBHOOK_NOT_CONFIGURED', message: 'Payment webhook secret is not configured.' });
-  }
-  const sig = req.headers['x-razorpay-signature'];
-  const raw = req.rawBody;
-  if (typeof sig !== 'string' || !raw) {
-    return res.status(400).json({ error: 'MISSING_SIGNATURE', message: 'Missing webhook signature.' });
-  }
-  const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return res.status(401).json({ error: 'INVALID_SIGNATURE', message: 'Invalid webhook signature.' });
-  }
-
+// Razorpay webhooks. The body is trusted only after its HMAC signature matches.
+// /webhook/:businessId uses that business's own secret; /webhook uses the server-wide secret from .env.
+const razorpayWebhook = async (req, res) => {
+  const { businessId } = req.params;
   try {
-    const event = req.body?.event;
-    if (event !== 'payment.captured' && event !== 'payment_link.paid') {
-      return res.json({ ok: true, ignored: true });
+    const secret = businessId ? (await loadSettings(businessId)).values.RAZORPAY_WEBHOOK_SECRET : process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!validSignature(req.rawBody, req.headers['x-razorpay-signature'], secret)) {
+      return res.status(401).json({ error: 'INVALID_SIGNATURE', message: 'Invalid webhook signature.' });
     }
-    const entity = req.body?.payload?.payment?.entity;
-    const invoiceId = entity?.notes?.invoiceId;
-    const businessId = entity?.notes?.businessId;
-    const amountP = Number(entity?.amount || 0);
-    const rzpPaymentId = String(entity?.id || '');
-    if (!invoiceId || !businessId || !rzpPaymentId || amountP <= 0) {
-      return res.json({ ok: true, skipped: 'Missing invoice metadata' });
-    }
-
-    const result = await prisma.$transaction(async (tx) => {
-      const biz = await tx.business.findUnique({ where: { id: businessId } });
-      if (!biz || !biz.autoMarkPaidOnWebhook) return { skipped: 'Auto-settle disabled' };
-
-      const existing = await tx.payment.findFirst({ where: { businessId, idempotencyKey: `rzp:${rzpPaymentId}` } });
-      if (existing) return { deduplicated: true };
-
-      const inv = await tx.invoice.findFirst({ where: { id: invoiceId, businessId }, include: { customer: true } });
-      if (!inv || inv.status === 'CANCELLED' || inv.status === 'DRAFT') return { skipped: 'Invoice ineligible' };
-
-      const remaining = Math.max(0, inv.totalP - inv.paidAmountP);
-      const allocP = Math.min(amountP, remaining);
-      const count = await tx.payment.count({ where: { businessId } });
-      const payment = await tx.payment.create({
-        data: {
-          businessId,
-          customerId: inv.customerId,
-          ref: `RCPT-${String(count + 1).padStart(4, '0')}`,
-          partyName: inv.customer?.name || 'Customer',
-          type: 'INCOMING',
-          method: 'UPI',
-          amountP,
-          allocation: inv.number,
-          reference: rzpPaymentId,
-          notes: 'Auto-recorded via verified payment webhook',
-          idempotencyKey: `rzp:${rzpPaymentId}`,
-          createdByName: 'Payment Webhook',
-          status: 'COMPLETED',
-        },
-      });
-      if (allocP > 0) {
-        await tx.paymentAllocation.create({ data: { businessId, paymentId: payment.id, invoiceId: inv.id, amountP: allocP } });
-        const nextPaid = inv.paidAmountP + allocP;
-        await tx.invoice.update({
-          where: { id: inv.id },
-          data: { paidAmountP: nextPaid, status: nextPaid >= inv.totalP ? 'PAID' : 'PARTIAL' },
-        });
-      }
-      return { ok: true, paymentId: payment.id };
-    });
-
-    return res.json({ ok: true, ...result });
+    // Shown in the Setup centre as proof that Razorpay can reach this address.
+    if (businessId) await setInternal(businessId, 'RAZORPAY_LAST_EVENT', new Date().toISOString());
+    return res.json({ ok: true, ...(await settleRazorpayEvent(req.body, businessId || null)) });
   } catch (err) {
     console.error('Razorpay webhook error:', err?.message);
     return res.status(500).json({ error: 'WEBHOOK_FAILED', message: 'Could not process webhook event.' });
+  }
+};
+app.post('/api/payments/razorpay/webhook', razorpayWebhook);
+app.post('/api/payments/razorpay/webhook/:businessId', razorpayWebhook);
+
+// Scheduled reminders and campaigns. Vercel Cron sends "Authorization: Bearer <CRON_SECRET>".
+app.get('/api/cron/run', async (req, res) => {
+  const expected = process.env.CRON_SECRET ? `Bearer ${process.env.CRON_SECRET}` : null;
+  const given = String(req.headers.authorization || '');
+  const digest = (v) => crypto.createHash('sha256').update(v).digest();
+  if (!expected || !crypto.timingSafeEqual(digest(given), digest(expected))) return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Not allowed.' });
+  try {
+    return res.json({ ok: true, ...(await runScheduler()) });
+  } catch (err) {
+    console.error('Scheduler failed:', err?.message);
+    return res.status(500).json({ error: 'CRON_FAILED', message: 'Scheduled run failed.' });
   }
 });
 
@@ -827,6 +794,12 @@ app.patch(
 app.use('/api/payroll', payrollRouter);
 app.use('/api/warehouses', warehouseRouter);
 app.use('/api/accounting', accountingRouter);
+app.use('/api/integrations', integrationRouter);
+app.use('/api/imports', importRouter);
+app.use('/api/alerts', alertRouter);
+app.use('/api/gst', gstRouter);
+app.use('/api/group', groupRouter);
+app.use('/api/assistant', assistantRouter);
 app.use('/api', erpRouter);
 
 // Final error handler (hides internal stack traces from responses)
@@ -849,6 +822,10 @@ if (!process.env.VERCEL) {
     console.log(`Bizora API listening on http://localhost:${PORT}`);
     console.log(`DATABASE_URL configured: ${hasDatabaseUrl ? 'YES' : 'NO'}`);
     console.log(`Firebase Admin configured: ${isFirebaseAdminConfigured ? 'YES' : 'NO'}`);
+    // A long-running server checks for due reminders itself; on Vercel the cron endpoint does this.
+    if (process.env.ENABLE_SCHEDULER === 'true') {
+      setInterval(() => runScheduler().catch((err) => console.error('Scheduler failed:', err?.message)), 15 * 60_000).unref();
+    }
   });
 }
 

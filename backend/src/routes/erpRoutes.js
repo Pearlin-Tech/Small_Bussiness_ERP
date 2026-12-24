@@ -3,30 +3,69 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireFirebaseAuth } from '../middleware/auth.js';
 import { requireActiveMembership, requireRole } from '../middleware/rbac.js';
+import { renderInvoicePdf } from '../lib/invoicePdf.js';
+import { nextDocumentNumber } from '../lib/sequence.js';
+import { loadSettings, razorpayCredentials } from '../lib/integrations.js';
+import {
+  toPaise,
+  toRupees,
+  isoDate,
+  isInvoiceOverdue,
+  priceInvoiceLines,
+  computeCustomerBalances,
+  computeSupplierBalances,
+} from '../lib/calculations.js';
 
 export const erpRouter = express.Router();
 
 // Every ERP route requires a verified Firebase token + active DB membership.
 erpRouter.use(requireFirebaseAuth, requireActiveMembership);
 
-const toPaise = (rupees) => Math.round(Number(rupees || 0) * 100);
-const toRupees = (paise) => Math.round(Number(paise || 0)) / 100;
-const isoDate = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '2026-12-22');
+// GET /api/activity — latest recorded changes for this business (OWNER / MANAGER)
+erpRouter.get('/activity', requireRole('OWNER', 'MANAGER'), async (req, res) => {
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+  try {
+    const rows = await prisma.auditEvent.findMany({
+      where: { businessId: req.auth.businessId },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+    return res.json({
+      events: rows.map((r) => ({
+        id: r.id,
+        userName: r.userName || 'System',
+        method: r.method,
+        route: r.route,
+        path: r.path,
+        status: r.status,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    console.error('Activity load error:', err);
+    return res.status(500).json({ error: 'LOAD_FAILED', message: 'Could not load activity.' });
+  }
+});
+
+// Row-locks the business inside a transaction so document numbers and allocations are serialized per business.
+const lockBusiness = (tx, businessId) =>
+  tx.business.update({ where: { id: businessId }, data: { updatedAt: new Date() }, select: { id: true } });
 
 const invStatusLabel = { DRAFT: 'Draft', UNPAID: 'Unpaid', PARTIAL: 'Partial', PAID: 'Paid', CANCELLED: 'Cancelled' };
-const isInvoiceOverdue = (inv) => {
-  if (inv.status !== 'UNPAID' && inv.status !== 'PARTIAL') return false;
-  if (!inv.dueDate) return false;
-  return isoDate(inv.dueDate) < isoDate(new Date());
-};
 const poStatusLabel = { DRAFT: 'Draft', ORDERED: 'Ordered', PARTIAL: 'Partial', RECEIVED: 'Received', CANCELLED: 'Cancelled' };
 const payTypeLabel = { INCOMING: 'Incoming', OUTGOING: 'Outgoing' };
-const payMethodLabel = { UPI: 'UPI', BANK_TRANSFER: 'Bank Transfer', CASH: 'Cash', CARD: 'Card', CHEQUE: 'Cheque', OTHER: 'Other' };
-const payMethodEnum = { UPI: 'UPI', 'Bank Transfer': 'BANK_TRANSFER', Cash: 'CASH', Card: 'CARD', Cheque: 'CHEQUE', Other: 'OTHER' };
+// Defaults every business can use; Owners can add more under Settings > Master data (stored as MasterDataItem).
+const DEFAULT_PAYMENT_METHODS = ['UPI', 'Bank Transfer', 'Cash', 'Card', 'Cheque', 'Other'];
+const DEFAULT_EXPENSE_CATEGORIES = ['Logistics', 'Utilities', 'Rent', 'Payroll', 'Maintenance', 'Marketing', 'Supplies'];
+// Allowed values for a master list: defaults plus the business's own entries.
+async function allowedMasterValues(db, businessId, kind, defaults) {
+  const items = await db.masterDataItem.findMany({ where: { businessId, kind }, select: { value: true } });
+  return new Set([...defaults, ...items.map((i) => i.value)]);
+}
 const payStatusLabel = { COMPLETED: 'Completed', REVERSED: 'Reversed' };
 const expStatusLabel = { DRAFT: 'Draft', POSTED: 'Posted' };
 
-function mapWorkspacePayload({ business, customers, suppliers, products, invoices, purchases, payments, expenses, team, masterItems }) {
+export function mapWorkspacePayload({ role, business, customers, suppliers, products, invoices, purchases, payments, expenses, team, masterItems }) {
   const activeProducts = products.filter((p) => p.active !== false);
   const lowCount = activeProducts.filter((p) => p.stock > 0 && p.stock <= p.threshold).length;
   const outCount = activeProducts.filter((p) => p.stock <= 0).length;
@@ -61,7 +100,7 @@ function mapWorkspacePayload({ business, customers, suppliers, products, invoice
       bankAccountName: business.bankAccountName || '',
       bankAccountNo: business.bankAccountNo || '',
       bankIfsc: business.bankIfsc || '',
-      razorpayKeyId: business.razorpayKeyId || '',
+      ...(role === 'OWNER' ? { razorpayKeyId: business.razorpayKeyId || '' } : {}),
       autoPayQrOnInvoice: business.autoPayQrOnInvoice !== false,
       autoMarkPaidOnWebhook: Boolean(business.autoMarkPaidOnWebhook),
       industry: 'Business Operations',
@@ -165,7 +204,7 @@ function mapWorkspacePayload({ business, customers, suppliers, products, invoice
       date: isoDate(p.date),
       partyName: p.partyName,
       type: payTypeLabel[p.type] || 'Incoming',
-      method: payMethodLabel[p.method] || 'Bank Transfer',
+      method: p.method || 'Bank Transfer',
       amount: toRupees(p.amountP),
       allocation: p.allocation || 'Direct entry',
       reference: p.reference || '',
@@ -232,18 +271,19 @@ erpRouter.get('/workspace', async (req, res) => {
   const canSeeInvoices = role !== 'PURCHASING';
   const canSeeExpenses = role !== 'SALES';
   const canSeeTeam = role === 'OWNER';
+  const canSeeCustomersAndPayments = role !== 'PURCHASING';
   const { dateFilter } = parsePagingAndDates(req.query);
   const dateWhere = dateFilter ? { date: dateFilter } : {};
 
   try {
     const [customers, suppliers, products, invoices, purchases, payments, expenses, team, masterItems] =
       await Promise.all([
-        prisma.customer.findMany({ where: { businessId }, orderBy: { createdAt: 'desc' } }),
+        canSeeCustomersAndPayments ? prisma.customer.findMany({ where: { businessId }, orderBy: { createdAt: 'desc' } }) : [],
         canSeeSuppliers ? prisma.supplier.findMany({ where: { businessId }, orderBy: { createdAt: 'desc' } }) : [],
         prisma.product.findMany({ where: { businessId }, orderBy: { createdAt: 'desc' } }),
         canSeeInvoices ? prisma.invoice.findMany({ where: { businessId, ...dateWhere }, include: { customer: true, items: true }, orderBy: { createdAt: 'desc' } }) : [],
         canSeeSuppliers ? prisma.purchaseOrder.findMany({ where: { businessId, ...dateWhere }, include: { supplier: true, items: true }, orderBy: { createdAt: 'desc' } }) : [],
-        prisma.payment.findMany({ where: { businessId, ...dateWhere }, orderBy: { createdAt: 'desc' } }),
+        canSeeCustomersAndPayments ? prisma.payment.findMany({ where: { businessId, ...dateWhere }, orderBy: { createdAt: 'desc' } }) : [],
         canSeeExpenses ? prisma.expense.findMany({ where: { businessId, ...dateWhere }, orderBy: { createdAt: 'desc' } }) : [],
         canSeeTeam ? prisma.businessMembership.findMany({ where: { businessId }, include: { user: true }, orderBy: { createdAt: 'asc' } }) : [],
         prisma.masterDataItem.findMany({ where: { businessId }, orderBy: { value: 'asc' } }),
@@ -251,6 +291,7 @@ erpRouter.get('/workspace', async (req, res) => {
 
     return res.json(
       mapWorkspacePayload({
+        role,
         business: req.auth.membership.business,
         customers,
         suppliers,
@@ -313,15 +354,9 @@ const customerSchema = z.object({
 const customerPatchSchema = customerSchema.partial();
 
 function computeCustomerSummary(customer, invoices, payments) {
-  const validInvoices = invoices.filter((i) => i.status !== 'DRAFT' && i.status !== 'CANCELLED');
-  const totalBilledP = validInvoices.reduce((s, i) => s + i.totalP, 0);
-  const completedReceipts = payments.filter((p) => p.type === 'INCOMING' && p.status === 'COMPLETED');
-  const totalReceivedP = completedReceipts.reduce((s, p) => s + p.amountP, 0);
-  const openingBalP = customer.openingBalP || 0;
-  const outstandingP = Math.max(0, openingBalP + totalBilledP - totalReceivedP);
+  const { validInvoices, completedReceipts, totalBilledP, totalReceivedP, openingBalP, outstandingP } = computeCustomerBalances(customer, invoices, payments);
   const utilizationPct =
     customer.creditLimitP > 0 ? Math.min(100, Math.round((outstandingP / customer.creditLimitP) * 100)) : 0;
-
   return {
     id: customer.id,
     name: customer.name,
@@ -347,7 +382,7 @@ function computeCustomerSummary(customer, invoices, payments) {
 }
 
 // GET /api/customers — searchable, filterable customer directory with computed balances
-erpRouter.get('/customers', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING'), async (req, res) => {
+erpRouter.get('/customers', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
   const businessId = req.auth.businessId;
   const search = String(req.query.search || '').trim().toLowerCase();
   const status = String(req.query.status || 'active').toLowerCase();
@@ -383,7 +418,10 @@ erpRouter.get('/customers', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING
         return true;
       });
 
-    return res.json({ customers: summaries });
+    const { page, pageSize, skip, take } = parsePagingAndDates(req.query);
+    // Paginate only when ?page= is sent; without it the full list is returned as before.
+    const paged = req.query.page ? summaries.slice(skip, skip + take) : summaries;
+    return res.json({ customers: paged, pagination: buildPagination(summaries.length, page, pageSize) });
   } catch (err) {
     console.error('List customers error:', err);
     return res.status(500).json({ error: 'LOAD_FAILED', message: 'Could not load customers.' });
@@ -391,7 +429,7 @@ erpRouter.get('/customers', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING
 });
 
 // GET /api/customers/:id — full customer profile, invoices, receipts, and unified chronological ledger
-erpRouter.get('/customers/:id', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING'), async (req, res) => {
+erpRouter.get('/customers/:id', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
   const businessId = req.auth.businessId;
   try {
     const customer = await prisma.customer.findFirst({
@@ -455,7 +493,7 @@ erpRouter.get('/customers/:id', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHA
           isoDate: isoDate(p.date),
           type: 'RECEIPT',
           ref: p.ref,
-          description: `${payMethodLabel[p.method] || 'Payment'} receipt${p.allocation ? ` · ${p.allocation}` : ''}`,
+          description: `${p.method || 'Payment'} receipt${p.allocation ? ` · ${p.allocation}` : ''}`,
           debitP: 0,
           creditP: p.amountP,
           status: 'Completed',
@@ -519,7 +557,7 @@ erpRouter.get('/customers/:id', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHA
         id: p.id,
         ref: p.ref,
         date: isoDate(p.date),
-        method: payMethodLabel[p.method] || 'Bank Transfer',
+        method: p.method || 'Bank Transfer',
         amount: toRupees(p.amountP),
         allocation: p.allocation || 'Direct entry',
         status: payStatusLabel[p.status] || 'Completed',
@@ -711,7 +749,9 @@ erpRouter.get('/products', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING'
         imageUrl: p.imageUrl || undefined,
         qrCode: p.qrCode || p.sku,
       }));
-    return res.json({ products: filtered });
+    const { page, pageSize, skip, take } = parsePagingAndDates(req.query);
+    const paged = req.query.page ? filtered.slice(skip, skip + take) : filtered;
+    return res.json({ products: paged, pagination: buildPagination(filtered.length, page, pageSize) });
   } catch (err) {
     console.error('List products error:', err);
     return res.status(500).json({ error: 'LOAD_FAILED', message: 'Could not load products.' });
@@ -818,7 +858,8 @@ erpRouter.post('/products', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async
 
 const adjustSchema = z.object({
   delta: z.number().int().refine((v) => v !== 0, 'Adjustment cannot be zero.'),
-  type: z.enum(['MANUAL_ADJUSTMENT', 'RETURN', 'CORRECTION', 'PURCHASE_RECEIPT', 'SALES_ISSUE']).default('MANUAL_ADJUSTMENT'),
+  // Purchase receipts and sales issues are created only by their own workflows, never by a manual adjustment.
+  type: z.enum(['MANUAL_ADJUSTMENT', 'RETURN', 'CORRECTION']).default('MANUAL_ADJUSTMENT'),
   reason: z.string().trim().min(1, 'Reason is required for audit trail.').max(180).optional(),
   warehouseId: z.string().optional(),
 });
@@ -852,7 +893,7 @@ erpRouter.post('/products/:id/adjust', requireRole('OWNER', 'MANAGER', 'PURCHASI
 // ---- PURCHASES & IDEMPOTENT RECEIVING ----
 const purchaseSchema = z.object({
   supplierId: z.string().min(1, 'Select a supplier.'),
-  productId: z.string().optional(),
+  productId: z.string().min(1, 'Select a product for this purchase.'),
   orderedQty: z.number().int().positive('Ordered quantity must be at least 1.'),
   unitCost: z.number().finite().positive().optional(),
   discount: z.number().finite().min(0).optional(),
@@ -870,11 +911,10 @@ erpRouter.post('/purchases', requireRole('OWNER', 'MANAGER', 'PURCHASING'), asyn
   try {
     const supplier = await prisma.supplier.findFirst({ where: { id: parsed.data.supplierId, businessId: req.auth.businessId } });
     if (!supplier) return res.status(404).json({ error: 'NOT_FOUND', message: 'Supplier not found in this business.' });
-    const count = await prisma.purchaseOrder.count({ where: { businessId: req.auth.businessId } });
-    const number = `${req.auth.membership.business.poPrefix}-${String(count + 1).padStart(4, '0')}`;
     const prod = parsed.data.productId
       ? await prisma.product.findFirst({ where: { id: parsed.data.productId, businessId: req.auth.businessId } })
-      : await prisma.product.findFirst({ where: { businessId: req.auth.businessId } });
+      : null;
+    if (!prod) return res.status(404).json({ error: 'NOT_FOUND', message: 'Selected product not found in this business.' });
 
     const taxRate = parsed.data.taxRate ?? prod?.taxRate ?? req.auth.membership.business.defaultTaxRate ?? 18;
     const unitCostP = parsed.data.unitCost !== undefined
@@ -890,7 +930,11 @@ erpRouter.post('/purchases', requireRole('OWNER', 'MANAGER', 'PURCHASING'), asyn
       ? toPaise(parsed.data.total)
       : netP + taxP;
 
-    const po = await prisma.purchaseOrder.create({
+    const po = await prisma.$transaction(async (tx) => {
+      // Lock the business row so concurrent purchase creations are serialized and cannot share a PO number.
+      await tx.business.update({ where: { id: req.auth.businessId }, data: { updatedAt: new Date() }, select: { id: true } });
+      const { number } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'purchaseOrder', field: 'number', prefix: `${req.auth.membership.business.poPrefix}-` });
+      return tx.purchaseOrder.create({
       data: {
         businessId: req.auth.businessId,
         number,
@@ -920,6 +964,7 @@ erpRouter.post('/purchases', requireRole('OWNER', 'MANAGER', 'PURCHASING'), asyn
             }
           : {}),
       },
+      });
     });
     return res.status(201).json({ id: po.id, number: po.number });
   } catch (err) {
@@ -1052,44 +1097,10 @@ const invoiceDraftPatchSchema = z.object({
 });
 
 async function resolveInvoiceLines(tx, businessId, rawLines, invoiceDiscountRupees = 0) {
-  let subtotalP = 0;
-  let lineDiscountSumP = 0;
-  let taxP = 0;
-  const resolved = [];
-
-  for (const line of rawLines) {
-    const product = await tx.product.findFirst({ where: { id: line.productId, businessId } });
-    if (!product) throw Object.assign(new Error('Selected product was not found in this business.'), { status: 404 });
-    const unitPriceP = line.unitPrice !== undefined ? toPaise(line.unitPrice) : product.unitPriceP;
-    const taxRate = line.taxRate !== undefined ? line.taxRate : product.taxRate;
-    const grossP = unitPriceP * line.qty;
-    const discountP = Math.min(grossP, toPaise(line.discount ?? 0));
-    const netP = Math.max(0, grossP - discountP);
-    const lineTaxP = Math.round((netP * taxRate) / 100);
-
-    subtotalP += grossP;
-    lineDiscountSumP += discountP;
-    taxP += lineTaxP;
-    resolved.push({
-      productId: product.id,
-      name: product.name,
-      qty: line.qty,
-      unitPriceP,
-      discountP,
-      taxRate,
-    });
-  }
-
-  const maxExtraDiscountP = Math.max(0, subtotalP - lineDiscountSumP);
-  const extraDiscountP = Math.min(maxExtraDiscountP, toPaise(invoiceDiscountRupees));
-  const discountP = lineDiscountSumP + extraDiscountP;
-  // Approved rounding rule: when invoice-level discount exists, reduce tax proportionally in integer paise.
-  if (extraDiscountP > 0 && maxExtraDiscountP > 0) {
-    taxP = Math.round((taxP * (maxExtraDiscountP - extraDiscountP)) / maxExtraDiscountP);
-  }
-  const totalP = Math.max(0, subtotalP - discountP + taxP);
-
-  return { resolved, subtotalP, discountP, taxP, totalP };
+  const ids = [...new Set(rawLines.map((l) => l.productId))];
+  const rows = await tx.product.findMany({ where: { businessId, id: { in: ids } } });
+  const products = new Map(rows.map((r) => [r.id, r]));
+  return priceInvoiceLines(rawLines, products, invoiceDiscountRupees);
 }
 
 // GET /api/invoices/:id/upi-link — generate exact UPI deep-link for an invoice balance
@@ -1151,6 +1162,7 @@ erpRouter.post('/invoices/:id/upi-confirm', requireRole('OWNER', 'MANAGER', 'SAL
 
   try {
     const result = await prisma.$transaction(async (tx) => {
+      await lockBusiness(tx, req.auth.businessId);
       if (idemKey) {
         const dup = await tx.payment.findFirst({ where: { businessId, idempotencyKey: idemKey } });
         if (dup) throw Object.assign(new Error(`UTR "${utr}" was already recorded (${dup.ref}).`), { status: 409 });
@@ -1171,12 +1183,12 @@ erpRouter.post('/invoices/:id/upi-confirm', requireRole('OWNER', 'MANAGER', 'SAL
       const amountP = parsed.data.amount !== undefined ? Math.min(remainingP, toPaise(parsed.data.amount)) : remainingP;
       if (amountP <= 0) throw Object.assign(new Error('Payment amount must be greater than zero.'), { status: 400 });
 
-      const payCount = await tx.payment.count({ where: { businessId } });
+      const { number: payRef } = await nextDocumentNumber(tx, { businessId: businessId, model: 'payment', field: 'ref', prefix: 'RCPT-' });
       const payment = await tx.payment.create({
         data: {
           businessId,
           customerId: inv.customerId,
-          ref: `RCPT-${String(payCount + 1).padStart(4, '0')}`,
+          ref: payRef,
           partyName: inv.customer?.name || 'Customer',
           type: 'INCOMING',
           method: 'UPI',
@@ -1229,12 +1241,11 @@ erpRouter.post('/invoices/:id/razorpay-order', requireRole('OWNER', 'MANAGER', '
       return res.status(400).json({ error: 'ALREADY_PAID', message: 'This invoice is already fully paid.' });
     }
     const biz = req.auth.membership.business;
-    const keyId = biz.razorpayKeyId || process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const { keyId, keySecret } = razorpayCredentials(await loadSettings(req.auth.businessId), biz.razorpayKeyId) || {};
     if (!keyId || !keySecret) {
       return res.status(503).json({
         error: 'GATEWAY_NOT_CONFIGURED',
-        message: 'Online payment gateway keys are not configured yet. Add RAZORPAY_KEY_SECRET (and Key ID in Settings or .env) to enable checkout orders.',
+        message: 'Online payments are not set up. The owner can connect Razorpay in the Setup centre.',
       });
     }
     const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
@@ -1268,6 +1279,29 @@ erpRouter.post('/invoices/:id/razorpay-order', requireRole('OWNER', 'MANAGER', '
 });
 
 // GET /api/invoices/:id — full invoice detail view
+// GET /api/invoices/:id/pdf — server-rendered tax invoice (PDF) built from persisted values
+erpRouter.get('/invoices/:id/pdf', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
+  try {
+    const invoice = await prisma.invoice.findFirst({
+      where: { id: req.params.id, businessId: req.auth.businessId },
+      include: { items: true, customer: true },
+    });
+    if (!invoice) return res.status(404).json({ error: 'NOT_FOUND', message: 'Invoice not found.' });
+    const business = await prisma.business.findUnique({ where: { id: req.auth.businessId } });
+    const pdf = await renderInvoicePdf({
+      business,
+      invoice: { ...invoice, items: invoice.items },
+      customer: invoice.customer,
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${invoice.number}.pdf"`);
+    return res.send(pdf);
+  } catch (err) {
+    console.error('Invoice PDF error:', err);
+    return res.status(500).json({ error: 'PDF_FAILED', message: 'Could not generate invoice PDF.' });
+  }
+});
+
 erpRouter.get('/invoices/:id', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
   try {
     const inv = await prisma.invoice.findFirst({
@@ -1337,6 +1371,12 @@ erpRouter.post('/invoices', requireRole('OWNER', 'MANAGER', 'SALES'), async (req
     }
 
     const created = await prisma.$transaction(async (tx) => {
+      // Lock the business row first so concurrent invoice creations are serialized and cannot pick the same number.
+      const lockedBiz = await tx.business.update({
+        where: { id: req.auth.businessId },
+        data: { updatedAt: new Date() },
+        select: { invoicePrefix: true, invoiceNextNumber: true },
+      });
       const customer = await tx.customer.findFirst({ where: { id: parsed.data.customerId, businessId: req.auth.businessId } });
       if (!customer) throw Object.assign(new Error('Customer not found in this business.'), { status: 404 });
 
@@ -1349,9 +1389,7 @@ erpRouter.post('/invoices', requireRole('OWNER', 'MANAGER', 'SALES'), async (req
 
       const statusMap = { Draft: 'DRAFT', Unpaid: 'UNPAID', Issued: 'UNPAID', Paid: 'PAID' };
       const dbStatus = statusMap[parsed.data.status];
-      const count = await tx.invoice.count({ where: { businessId: req.auth.businessId } });
-      const seq = Math.max(count + 1, req.auth.membership.business.invoiceNextNumber || 1);
-      const number = `${req.auth.membership.business.invoicePrefix}-${String(seq).padStart(4, '0')}`;
+      const { seq, number } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'invoice', field: 'number', prefix: `${lockedBiz.invoicePrefix}-`, minSeq: lockedBiz.invoiceNextNumber || 1 });
 
       // Advance sequential counter atomically inside the transaction
       await tx.business.update({
@@ -1401,15 +1439,15 @@ erpRouter.post('/invoices', requireRole('OWNER', 'MANAGER', 'SALES'), async (req
       }
 
       if (dbStatus === 'PAID') {
-        const payCount = await tx.payment.count({ where: { businessId: req.auth.businessId } });
+        const { number: payRef } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'payment', field: 'ref', prefix: 'RCPT-' });
         const payment = await tx.payment.create({
           data: {
             businessId: req.auth.businessId,
             customerId: customer.id,
-            ref: `RCPT-${String(payCount + 1).padStart(4, '0')}`,
+            ref: payRef,
             partyName: customer.name,
             type: 'INCOMING',
-            method: 'BANK_TRANSFER',
+            method: 'Bank Transfer',
             amountP: totalP,
             allocation: number,
             status: 'COMPLETED',
@@ -1533,8 +1571,13 @@ erpRouter.post('/invoices/:id/issue', requireRole('OWNER', 'MANAGER', 'SALES'), 
 });
 
 erpRouter.post('/invoices/:id/pay', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
+  const method = String(req.body?.method || 'Bank Transfer').trim();
   try {
+    if (!(await allowedMasterValues(prisma, req.auth.businessId, 'PAYMENT_METHOD', DEFAULT_PAYMENT_METHODS)).has(method)) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Choose a payment method from your list.' });
+    }
     await prisma.$transaction(async (tx) => {
+      await lockBusiness(tx, req.auth.businessId);
       const inv = await tx.invoice.findFirst({
         where: { id: req.params.id, businessId: req.auth.businessId },
         include: { customer: true },
@@ -1550,15 +1593,15 @@ erpRouter.post('/invoices/:id/pay', requireRole('OWNER', 'MANAGER', 'SALES'), as
       });
       if (guard.count === 0) throw Object.assign(new Error('Invoice was already settled.'), { status: 409 });
 
-      const payCount = await tx.payment.count({ where: { businessId: req.auth.businessId } });
+      const { number: payRef } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'payment', field: 'ref', prefix: 'RCPT-' });
       const payment = await tx.payment.create({
         data: {
           businessId: req.auth.businessId,
           customerId: inv.customerId,
-          ref: `RCPT-${String(payCount + 1).padStart(4, '0')}`,
+          ref: payRef,
           partyName: inv.customer?.name || 'Customer',
           type: 'INCOMING',
-          method: 'BANK_TRANSFER',
+          method,
           amountP: remaining,
           allocation: inv.number,
           status: 'COMPLETED',
@@ -1587,18 +1630,22 @@ const paymentSchema = z.object({
   purchaseId: z.string().min(1).optional(),
   partyName: z.string().trim().min(1, 'Party name is required.').max(120),
   type: z.enum(['Incoming', 'Outgoing']),
-  method: z.enum(['UPI', 'Bank Transfer', 'Cash', 'Card', 'Cheque', 'Other']),
+  method: z.string().trim().min(1, 'Select a payment method.').max(40),
   amount: z.number().finite().positive('Payment amount must be greater than zero.'),
   allocation: z.string().trim().max(120).optional(),
   reference: z.string().trim().max(80).optional(),
   notes: z.string().trim().max(400).optional(),
 });
 
-erpRouter.post('/payments', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING'), async (req, res) => {
+erpRouter.post('/payments', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
   const parsed = paymentSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Invalid payment.' });
   const d = parsed.data;
   try {
+    const allowedMethods = await allowedMasterValues(prisma, req.auth.businessId, 'PAYMENT_METHOD', DEFAULT_PAYMENT_METHODS);
+    if (!allowedMethods.has(d.method)) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', message: `Payment method "${d.method}" is not in the business payment-method list.` });
+    }
     const idempotencyKey = typeof req.headers['idempotency-key'] === 'string' && req.headers['idempotency-key'].trim()
       ? req.headers['idempotency-key'].trim().slice(0, 120)
       : null;
@@ -1612,6 +1659,7 @@ erpRouter.post('/payments', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING
     }
 
     const created = await prisma.$transaction(async (tx) => {
+      await lockBusiness(tx, req.auth.businessId);
       let resolvedCustomerId = null;
       let resolvedSupplierId = null;
       let allocationLabel = d.allocation || 'Direct entry';
@@ -1626,6 +1674,11 @@ erpRouter.post('/payments', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING
         if (linkedInvoice.status === 'DRAFT' || linkedInvoice.status === 'CANCELLED') {
           throw Object.assign(new Error('Cannot allocate payment to a draft or cancelled invoice.'), { status: 409 });
         }
+        const invRemainingP = Math.max(0, linkedInvoice.totalP - linkedInvoice.paidAmountP);
+        if (invRemainingP <= 0) throw Object.assign(new Error(`Invoice ${linkedInvoice.number} is already fully paid.`), { status: 409 });
+        if (amountP > invRemainingP) {
+          throw Object.assign(new Error(`Payment exceeds the outstanding balance of ${linkedInvoice.number}.`), { status: 409 });
+        }
         resolvedCustomerId = linkedInvoice.customerId;
         allocationLabel = linkedInvoice.number;
       } else if (d.type === 'Outgoing' && d.purchaseId) {
@@ -1633,6 +1686,11 @@ erpRouter.post('/payments', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING
         if (!linkedPurchase) throw Object.assign(new Error('Selected purchase order not found.'), { status: 404 });
         if (linkedPurchase.status === 'DRAFT' || linkedPurchase.status === 'CANCELLED') {
           throw Object.assign(new Error('Cannot allocate payment to a draft or cancelled purchase order.'), { status: 409 });
+        }
+        const poRemainingP = Math.max(0, linkedPurchase.totalP - linkedPurchase.paidAmountP);
+        if (poRemainingP <= 0) throw Object.assign(new Error(`${linkedPurchase.number} is already fully paid.`), { status: 409 });
+        if (amountP > poRemainingP) {
+          throw Object.assign(new Error(`Payment exceeds the outstanding balance of ${linkedPurchase.number}.`), { status: 409 });
         }
         resolvedSupplierId = linkedPurchase.supplierId;
         allocationLabel = linkedPurchase.number;
@@ -1652,17 +1710,17 @@ erpRouter.post('/payments', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING
         if (byName) resolvedSupplierId = byName.id;
       }
 
-      const count = await tx.payment.count({ where: { businessId: req.auth.businessId } });
       const prefix = d.type === 'Incoming' ? 'RCPT' : 'PYMT';
+      const { number: payRef } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'payment', field: 'ref', prefix: `${prefix}-` });
       const payment = await tx.payment.create({
         data: {
           businessId: req.auth.businessId,
           customerId: resolvedCustomerId,
           supplierId: resolvedSupplierId,
-          ref: `${prefix}-${String(count + 1).padStart(4, '0')}`,
+          ref: payRef,
           partyName: d.partyName,
           type: d.type === 'Incoming' ? 'INCOMING' : 'OUTGOING',
-          method: payMethodEnum[d.method] || 'BANK_TRANSFER',
+          method: d.method,
           amountP,
           allocation: allocationLabel,
           reference: d.reference || null,
@@ -1719,6 +1777,7 @@ erpRouter.post('/payments/:id/reverse', requireRole('OWNER', 'MANAGER'), async (
     : `Reversed by ${req.auth.user.name}`;
   try {
     await prisma.$transaction(async (tx) => {
+      await lockBusiness(tx, req.auth.businessId);
       const payment = await tx.payment.findFirst({
         where: { id: req.params.id, businessId: req.auth.businessId },
         include: { allocations: true },
@@ -1760,7 +1819,7 @@ erpRouter.post('/payments/:id/reverse', requireRole('OWNER', 'MANAGER'), async (
     return res.json({ ok: true });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ error: 'REVERSE_FAILED', message: 'Could not reverse payment.' });
+    return res.status(err.status || 500).json({ error: 'REVERSE_FAILED', message: err.status ? err.message : 'Could not reverse payment.' });
   }
 });
 
@@ -1796,12 +1855,24 @@ erpRouter.post('/expenses', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async
   const parsed = expenseSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'VALIDATION_ERROR', message: parsed.error.issues[0]?.message || 'Invalid expense.' });
   try {
-    const count = await prisma.expense.count({ where: { businessId: req.auth.businessId } });
+    const [allowedCats, allowedMethods] = await Promise.all([
+      allowedMasterValues(prisma, req.auth.businessId, 'EXPENSE_CATEGORY', DEFAULT_EXPENSE_CATEGORIES),
+      allowedMasterValues(prisma, req.auth.businessId, 'PAYMENT_METHOD', DEFAULT_PAYMENT_METHODS),
+    ]);
+    if (!allowedCats.has(parsed.data.category)) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', message: `Expense category "${parsed.data.category}" is not in the business category list.` });
+    }
+    if (!allowedMethods.has(parsed.data.method)) {
+      return res.status(400).json({ error: 'VALIDATION_ERROR', message: `Payment method "${parsed.data.method}" is not in the business payment-method list.` });
+    }
     const expDate = parsed.data.date && !Number.isNaN(Date.parse(parsed.data.date)) ? new Date(parsed.data.date) : new Date();
-    const e = await prisma.expense.create({
+    const e = await prisma.$transaction(async (tx) => {
+      await lockBusiness(tx, req.auth.businessId);
+      const { number: expNumber } = await nextDocumentNumber(tx, { businessId: req.auth.businessId, model: 'expense', field: 'number', prefix: 'EXP-' });
+      return tx.expense.create({
       data: {
         businessId: req.auth.businessId,
-        number: `EXP-${String(count + 1).padStart(4, '0')}`,
+        number: expNumber,
         date: expDate,
         category: parsed.data.category,
         vendor: parsed.data.vendor,
@@ -1814,6 +1885,7 @@ erpRouter.post('/expenses', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async
         createdById: req.auth.user.id,
         createdByName: req.auth.user.name,
       },
+      });
     });
     return res.status(201).json({ id: e.id });
   } catch (err) {
@@ -1832,6 +1904,18 @@ erpRouter.patch('/expenses/:id', requireRole('OWNER', 'MANAGER', 'PURCHASING'), 
     if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Expense not found.' });
     if (existing.status !== 'DRAFT') {
       return res.status(409).json({ error: 'POSTED_LOCKED', message: 'Posted expenses cannot be edited. Only drafts are editable.' });
+    }
+    if (d.category !== undefined || d.method !== undefined) {
+      const [allowedCats, allowedMethods] = await Promise.all([
+        allowedMasterValues(prisma, req.auth.businessId, 'EXPENSE_CATEGORY', DEFAULT_EXPENSE_CATEGORIES),
+        allowedMasterValues(prisma, req.auth.businessId, 'PAYMENT_METHOD', DEFAULT_PAYMENT_METHODS),
+      ]);
+      if (d.category !== undefined && !allowedCats.has(d.category)) {
+        return res.status(400).json({ error: 'VALIDATION_ERROR', message: `Expense category "${d.category}" is not in the business category list.` });
+      }
+      if (d.method !== undefined && !allowedMethods.has(d.method)) {
+        return res.status(400).json({ error: 'VALIDATION_ERROR', message: `Payment method "${d.method}" is not in the business payment-method list.` });
+      }
     }
     await prisma.expense.update({
       where: { id: existing.id },
@@ -1901,13 +1985,7 @@ const supplierSchema = z.object({
 const supplierPatchSchema = supplierSchema.partial();
 
 function computeSupplierSummary(supplier, purchases, payments) {
-  const validPos = purchases.filter((po) => po.status !== 'DRAFT' && po.status !== 'CANCELLED');
-  const totalPurchasedP = validPos.reduce((s, po) => s + po.totalP, 0);
-  const completedPayments = payments.filter((p) => p.type === 'OUTGOING' && p.status === 'COMPLETED');
-  const totalPaidP = completedPayments.reduce((s, p) => s + p.amountP, 0);
-  const openingBalP = supplier.openingBalP || 0;
-  const payableP = Math.max(0, openingBalP + totalPurchasedP - totalPaidP);
-
+  const { validPos, completedPayments, totalPurchasedP, totalPaidP, openingBalP, payableP } = computeSupplierBalances(supplier, purchases, payments);
   return {
     id: supplier.id,
     name: supplier.name,
@@ -2010,7 +2088,7 @@ erpRouter.get('/suppliers/:id', requireRole('OWNER', 'MANAGER', 'PURCHASING'), a
         id: p.id,
         ref: p.ref,
         date: isoDate(p.date),
-        method: payMethodLabel[p.method] || 'Bank Transfer',
+        method: p.method || 'Bank Transfer',
         amount: toRupees(p.amountP),
         allocation: p.allocation || 'Direct entry',
         status: payStatusLabel[p.status] || 'Completed',
@@ -2308,7 +2386,7 @@ erpRouter.get('/purchases', requireRole('OWNER', 'MANAGER', 'PURCHASING'), async
   }
 });
 
-erpRouter.get('/payments', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING'), async (req, res) => {
+erpRouter.get('/payments', requireRole('OWNER', 'MANAGER', 'SALES'), async (req, res) => {
   const { page, pageSize, skip, take, dateFilter } = parsePagingAndDates(req.query);
   const type = String(req.query.type || '').toUpperCase();
   const status = String(req.query.status || '').toUpperCase();
@@ -2340,7 +2418,7 @@ erpRouter.get('/payments', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHASING'
         date: isoDate(p.date),
         partyName: p.partyName,
         type: payTypeLabel[p.type] || 'Incoming',
-        method: payMethodLabel[p.method] || 'Bank Transfer',
+        method: p.method || 'Bank Transfer',
         amount: toRupees(p.amountP),
         allocation: p.allocation || 'Direct entry',
         status: payStatusLabel[p.status] || 'Completed',
@@ -2410,6 +2488,9 @@ erpRouter.post('/invoices/:id/cancel', requireRole('OWNER', 'MANAGER'), async (r
       if (!inv) throw Object.assign(new Error('Invoice not found.'), { status: 404 });
       if (inv.status === 'PAID' || inv.status === 'CANCELLED') {
         throw Object.assign(new Error(`Cannot cancel a ${inv.status.toLowerCase()} invoice.`), { status: 409 });
+      }
+      if (inv.paidAmountP > 0) {
+        throw Object.assign(new Error('This invoice has recorded payments. Reverse those payments before cancelling.'), { status: 409 });
       }
       const cancelReason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 240) : '';
       const guard = await tx.invoice.updateMany({
@@ -2549,7 +2630,18 @@ erpRouter.post('/danger/confirm-delete', async (req, res) => {
       await tx.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } });
 
       if (scope === 'BUSINESS') {
-        await tx.business.delete({ where: { id: req.auth.businessId } });
+        const bid = req.auth.businessId;
+        // Relations that Prisma does not cascade (Restrict) must be cleared before the business row.
+        await tx.paymentAllocation.deleteMany({ where: { businessId: bid } });
+        await tx.payment.deleteMany({ where: { businessId: bid } });
+        await tx.invoiceItem.deleteMany({ where: { invoice: { businessId: bid } } });
+        await tx.invoice.deleteMany({ where: { businessId: bid } });
+        await tx.purchaseOrderItem.deleteMany({ where: { purchase: { businessId: bid } } });
+        await tx.purchaseOrder.deleteMany({ where: { businessId: bid } });
+        await tx.journalLine.deleteMany({ where: { entry: { businessId: bid } } });
+        await tx.payrollSlip.deleteMany({ where: { payrollRun: { businessId: bid } } });
+        await tx.bomItem.deleteMany({ where: { recipe: { businessId: bid } } });
+        await tx.business.delete({ where: { id: bid } });
       } else {
         // Delete user from PostgreSQL (memberships & tokens cascade)
         await tx.user.delete({ where: { id: req.auth.user.id } });
@@ -2689,6 +2781,20 @@ erpRouter.get('/reports/:kind', requireRole('OWNER', 'MANAGER', 'SALES', 'PURCHA
         expStatusLabel[e.status] || e.status, toRupees(e.amountP),
       ]);
       return sendReport(res, 'expenses', cols, rows, format);
+    }
+
+    if (kind === 'payments') {
+      const type = String(req.query.type || '').toUpperCase();
+      const rowsDb = await prisma.payment.findMany({
+        where: { businessId, ...dateWhere, ...(type === 'INCOMING' || type === 'OUTGOING' ? { type } : {}) },
+        orderBy: { date: 'desc' },
+      });
+      const cols = ['Ref', 'Date', 'Party', 'Direction', 'Method', 'Allocation', 'Reference', 'Status', 'Amount'];
+      const rows = rowsDb.map((p) => [
+        p.ref, isoDate(p.date), p.partyName, payTypeLabel[p.type] || p.type, p.method, p.allocation || '', p.reference || '',
+        payStatusLabel[p.status] || p.status, toRupees(p.amountP),
+      ]);
+      return sendReport(res, 'payments', cols, rows, format);
     }
 
     return res.status(400).json({ error: 'INVALID_REPORT', message: 'Unknown report type.' });

@@ -157,14 +157,25 @@ export function ActionModals({
   const [poQty, setPoQty] = useState('25');
   const [poTotal, setPoTotal] = useState('28000');
   const [poSummary, setPoSummary] = useState('Stock replenishment order');
+  const [poProductId, setPoProductId] = useState(dataset.products[0]?.id || '');
 
   // Payment
   const [payParty, setPayParty] = useState(dataset.customers[0]?.name || '');
   const [payType, setPayType] = useState<'Incoming' | 'Outgoing'>('Incoming');
   const [payAmount, setPayAmount] = useState('15000');
-  const [payMethod, setPayMethod] = useState<Payment['method']>('Bank Transfer');
+  const [payMethod, setPayMethod] = useState<string>('Bank Transfer');
   const [payRef, setPayRef] = useState('');
   const [payNotes, setPayNotes] = useState('');
+  const [payLinkId, setPayLinkId] = useState('');
+  // Open documents this payment can be allocated to: unpaid/partial invoices for receipts, open purchase orders for payments out.
+  const payTargets = payType === 'Incoming'
+    ? dataset.invoices
+        .filter((i) => i.status === 'Unpaid' || i.status === 'Partial')
+        .map((i) => ({ id: i.id, label: `${i.number} · ${i.customerName} · balance ₹${Math.round(i.total - i.paidAmount).toLocaleString('en-IN')}`, party: i.customerName, balance: i.total - i.paidAmount }))
+    : dataset.purchases
+        .filter((p) => p.status !== 'Draft' && p.status !== 'Cancelled' && p.total - p.paidAmount > 0)
+        .map((p) => ({ id: p.id, label: `${p.number} · ${p.supplierName} · balance ₹${Math.round(p.total - p.paidAmount).toLocaleString('en-IN')}`, party: p.supplierName, balance: p.total - p.paidAmount }));
+  const selectedPayTarget = payTargets.find((t) => t.id === payLinkId);
 
   // Expense
   const [expCat, setExpCat] = useState<string>('Logistics');
@@ -175,6 +186,13 @@ export function ActionModals({
   const [expNote, setExpNote] = useState('');
   const [expAttachment, setExpAttachment] = useState<string | undefined>(undefined);
   const [expStatus, setExpStatus] = useState<'Posted' | 'Draft'>('Posted');
+
+  const paymentMethodOptions = Array.from(
+    new Set([
+      'Bank Transfer', 'UPI', 'Cash', 'Card', 'Cheque', 'Other',
+      ...(dataset.masterItems || []).filter((m) => m.kind === 'PAYMENT_METHOD').map((m) => m.value),
+    ])
+  );
 
   const expenseCategories = Array.from(
     new Set([
@@ -390,11 +408,17 @@ export function ActionModals({
         setErr('Select a supplier and enter a valid purchase amount.');
         return;
       }
+      const poProduct = dataset.products.find((p) => p.id === poProductId);
+      if (!poProduct) {
+        setErr('Select a product for this purchase.');
+        return;
+      }
       onAddPurchase({
         id: `po-${Date.now()}`,
         number: `PO-26-${String(93 + dataset.purchases.length).padStart(4, '0')}`,
         supplierId: supplier.id,
         supplierName: supplier.name,
+        productId: poProduct.id,
         date,
         total: Math.round(tot),
         paidAmount: 0,
@@ -413,6 +437,10 @@ export function ActionModals({
         setErr('Enter a party name and positive payment amount.');
         return;
       }
+      if (selectedPayTarget && amt > selectedPayTarget.balance + 0.5) {
+        setErr('Payment is more than the outstanding balance of the selected document.');
+        return;
+      }
       onAddPayment({
         id: `pay-${Date.now()}`,
         ref: `${payType === 'Incoming' ? 'RCPT' : 'PYMT'}-${420 + dataset.payments.length}`,
@@ -421,10 +449,12 @@ export function ActionModals({
         type: payType,
         method: payMethod,
         amount: Math.round(amt),
-        allocation: 'Manual entry',
+        allocation: selectedPayTarget ? selectedPayTarget.label.split(' · ')[0] : 'Manual entry',
         reference: payRef.trim() || undefined,
         notes: payNotes.trim() || undefined,
         status: 'Completed',
+        invoiceId: payType === 'Incoming' ? payLinkId || undefined : undefined,
+        purchaseId: payType === 'Outgoing' ? payLinkId || undefined : undefined,
       });
       onClose();
       return;
@@ -798,6 +828,12 @@ export function ActionModals({
                 </select>
               </div>
               <div className="erp-field">
+                <label htmlFor="m-poprod">Product</label>
+                <select id="m-poprod" className="erp-input" value={poProductId} onChange={(e) => setPoProductId(e.target.value)}>
+                  {dataset.products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>)}
+                </select>
+              </div>
+              <div className="erp-field">
                 <label htmlFor="m-poqty">Ordered qty</label>
                 <input id="m-poqty" type="number" className="erp-input" value={poQty} onChange={(e) => setPoQty(e.target.value)} />
               </div>
@@ -820,20 +856,35 @@ export function ActionModals({
               </div>
               <div className="erp-field">
                 <label htmlFor="m-ptype">Direction</label>
-                <select id="m-ptype" className="erp-input" value={payType} onChange={(e) => setPayType(e.target.value as 'Incoming' | 'Outgoing')}>
+                <select id="m-ptype" className="erp-input" value={payType} onChange={(e) => { setPayType(e.target.value as 'Incoming' | 'Outgoing'); setPayLinkId(''); }}>
                   <option value="Incoming">Incoming (Customer)</option>
                   <option value="Outgoing">Outgoing (Supplier)</option>
                 </select>
               </div>
+              <div className="erp-field erp-field--full">
+                <label htmlFor="m-plink">Allocate to {payType === 'Incoming' ? 'invoice' : 'purchase order'}</label>
+                <select
+                  id="m-plink"
+                  className="erp-input"
+                  value={payLinkId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setPayLinkId(id);
+                    const target = payTargets.find((t) => t.id === id);
+                    if (target) {
+                      setPayAmount(String(Math.round(target.balance)));
+                      setPayParty(target.party);
+                    }
+                  }}
+                >
+                  <option value="">Not linked (manual entry)</option>
+                  {payTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+              </div>
               <div className="erp-field">
                 <label htmlFor="m-pmeth">Method</label>
-                <select id="m-pmeth" className="erp-input" value={payMethod} onChange={(e) => setPayMethod(e.target.value as Payment['method'])}>
-                  <option>Bank Transfer</option>
-                  <option>UPI</option>
-                  <option>Cash</option>
-                  <option>Card</option>
-                  <option>Cheque</option>
-                  <option>Other</option>
+                <select id="m-pmeth" className="erp-input" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
+                  {paymentMethodOptions.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
               <div className="erp-field">
@@ -877,12 +928,7 @@ export function ActionModals({
               <div className="erp-field">
                 <label htmlFor="m-emethod">Payment method</label>
                 <select id="m-emethod" className="erp-input" value={expMethod} onChange={(e) => setExpMethod(e.target.value)}>
-                  <option>Bank Transfer</option>
-                  <option>UPI</option>
-                  <option>Cash</option>
-                  <option>Card</option>
-                  <option>Cheque</option>
-                  <option>Other</option>
+                  {paymentMethodOptions.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
               <div className="erp-field">

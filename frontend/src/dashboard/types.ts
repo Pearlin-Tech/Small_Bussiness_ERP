@@ -17,7 +17,16 @@ export type ModuleId =
   | 'accounting'
   | 'payroll'
   | 'settings'
-  | 'team';
+  | 'team'
+  | 'activity'
+  | 'assistant'
+  | 'scanner'
+  | 'gst'
+  | 'alerts'
+  | 'imports'
+  | 'integrations'
+  | 'group'
+  | 'devices';
 
 export type DateRangeKey = 'today' | 'week' | 'month' | 'quarter' | 'custom';
 export type ChartMetric = 'both' | 'sales' | 'expenses';
@@ -205,6 +214,7 @@ export interface Purchase {
   number: string;
   supplierId: string;
   supplierName: string;
+  productId?: string;
   supplierRef?: string;
   date: string;
   subtotal?: number;
@@ -227,13 +237,15 @@ export interface Payment {
   date: string;
   partyName: string;
   type: PaymentType;
-  method: 'UPI' | 'Bank Transfer' | 'Cash' | 'Card' | 'Cheque' | 'Other';
+  method: string; // label from the business payment-method list
   amount: number;
   allocation: string;
   reference?: string;
   notes?: string;
   reverseReason?: string;
   status: PaymentStatus;
+  invoiceId?: string;
+  purchaseId?: string;
 }
 
 export interface Expense {

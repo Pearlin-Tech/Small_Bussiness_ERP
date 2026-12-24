@@ -305,7 +305,7 @@ export function SalesAreaChart({
         {yTicks.map((tick) => {
           const y = yAt(tick);
           return (
-            <g key={tick}>
+            <g key={`tick-${tick}`}>
               <line x1={pad.left} x2={svgWidth - pad.right} y1={y} y2={y} className="erp-gridline" />
               <text x={pad.left - 8} y={y + 3.5} textAnchor="end" className="erp-axis-text">
                 {formatINRCompact(tick)}
@@ -344,7 +344,7 @@ export function SalesAreaChart({
           const x = xAt(i);
           const isAct = activeIdx === i;
           return (
-            <g key={d.label}>
+            <g key={i}>
               {showSales && isAct && <circle cx={x} cy={yAt(d.sales)} r={7} fill="#10B981" opacity="0.18" />}
               {showSales && <circle cx={x} cy={yAt(d.sales)} r={isAct ? 4.4 : 2.3} fill="#fff" stroke="#10B981" strokeWidth={isAct ? 2.5 : 1.6} style={{ transition: 'r 120ms ease' }} />}
               {showExpenses && <circle cx={x} cy={yAt(d.expenses)} r={isAct ? 4 : 2.1} fill="#fff" stroke="#E11D48" strokeWidth={isAct ? 2.2 : 1.5} style={{ transition: 'r 120ms ease' }} />}
