@@ -201,22 +201,24 @@ export function DashboardOverview({
   }, [issuedInvoices]);
 
   // Real 5-stage invoice pipeline derived strictly from actual records
+  // Stages are cumulative: each one is a subset of the stage before it, so the funnel only narrows.
   const funnelStages = useMemo(() => {
-    const activeInvs = dataset.invoices.filter((i) => i.status !== 'Cancelled');
-    const total = activeInvs.length;
-    const base = Math.max(total, 1);
-    const draft = activeInvs.filter((i) => i.status === 'Draft').length;
-    const issued = activeInvs.filter((i) => i.status !== 'Draft').length;
-    const partialOrPaid = activeInvs.filter((i) => i.status === 'Partial' || i.status === 'Paid').length;
-    const paid = activeInvs.filter((i) => i.status === 'Paid').length;
+    const active = dataset.invoices.filter((i) => i.status !== 'Cancelled');
+    const created = active.length;
+    const issued = active.filter((i) => i.status !== 'Draft').length;
+    const collected = active.filter((i) => i.status === 'Partial' || i.status === 'Paid').length;
+    const settled = active.filter((i) => i.status === 'Paid').length;
+    const share = (n: number) => (created ? Math.round((n / created) * 100) : 0);
     return [
-      { label: 'All invoices', count: total, pct: total ? 100 : 0 },
-      { label: 'Draft', count: draft, pct: Math.round((draft / base) * 100) },
-      { label: 'Issued', count: issued, pct: Math.round((issued / base) * 100) },
-      { label: 'Collected', count: partialOrPaid, pct: Math.round((partialOrPaid / base) * 100) },
-      { label: 'Settled', count: paid, pct: Math.round((paid / base) * 100) },
+      { label: 'Created', count: created, pct: share(created) },
+      { label: 'Issued', count: issued, pct: share(issued) },
+      { label: 'Collected', count: collected, pct: share(collected) },
+      { label: 'Settled', count: settled, pct: share(settled) },
     ];
   }, [dataset.invoices]);
+
+  // Sales total of issued invoices: the base for each customer's share in the ranking.
+  const issuedTotal = useMemo(() => issuedInvoices.reduce((sum, inv) => sum + inv.total, 0), [issuedInvoices]);
 
   const firstName = session.name.split(' ')[0];
 
@@ -555,7 +557,7 @@ export function DashboardOverview({
           <div className="erp-card__head">
             <h2>Customer ranking</h2>
           </div>
-          <RadialRankingGauge items={topCustomers} />
+          <RadialRankingGauge items={topCustomers} total={issuedTotal} />
         </section>
 
         <section className="erp-card erp-col-8">

@@ -436,22 +436,23 @@ export function OrderFunnel({
 }: {
   stages: { label: string; count: number; pct: number }[];
 }) {
+  if (!stages.length || stages[0].count === 0) {
+    return <div className="erp-empty-box"><span>No invoices in this period yet.</span></div>;
+  }
   return (
     <div className="erp-funnel" role="region" aria-label="Sales pipeline funnel">
       {stages.map((s, idx) => {
-        const opacity = 1 - idx * 0.14;
-        const heightPct = Math.max(38, 100 - idx * 14);
+        // Bar height is the stage's real share of all invoices. A stage with any invoices stays visible.
+        const heightPct = s.count > 0 ? Math.max(8, s.pct) : 0;
+        const opacity = 1 - idx * 0.12;
         return (
-          <div key={s.label} className="erp-funnel__step" style={{ animationDelay: `${idx * 65}ms` }}>
+          <div key={s.label} className="erp-funnel__step" style={{ animationDelay: `${idx * 65}ms` }} title={`${s.count} of ${stages[0].count} invoices (${s.pct}%)`}>
             <div className="erp-funnel__top">
               <span>{s.label}</span>
               <strong className="erp-tabular">{s.count}</strong>
             </div>
             <div className="erp-funnel__track">
-              <div
-                className="erp-funnel__bar"
-                style={{ height: `${heightPct}%`, opacity }}
-              />
+              <div className="erp-funnel__bar" style={{ height: `${heightPct}%`, opacity }} />
             </div>
             <span className="erp-funnel__pct erp-tabular">{s.pct}%</span>
           </div>
@@ -466,11 +467,19 @@ export function OrderFunnel({
  */
 export function RadialRankingGauge({
   items,
+  total,
 }: {
   items: { name: string; value: number }[];
+  total?: number;
 }) {
   const colors = ['#14B8A6', '#0EA5E9', '#38BDF8', '#7DD3FC'];
-  const max = Math.max(...items.map((x) => x.value), 1);
+  if (!items.length) {
+    return <div className="erp-empty-box"><span>No sales in this period yet.</span></div>;
+  }
+  // Each arc is that customer's share of total sales, so the gauge reads true numbers.
+  const base = total && total > 0 ? total : Math.max(items.reduce((s, x) => s + x.value, 0), 1);
+  const top = items[0];
+  const topShare = Math.round((top.value / base) * 100);
 
   return (
     <div className="erp-radial-wrap">
@@ -478,7 +487,7 @@ export function RadialRankingGauge({
         {items.slice(0, 4).map((it, idx) => {
           const r = 88 - idx * 16;
           const circ = Math.PI * r;
-          const ratio = Math.max(0.22, it.value / max);
+          const ratio = Math.min(1, Math.max(0.03, it.value / base));
           const dash = circ * ratio;
           return (
             <g key={it.name}>
@@ -505,12 +514,14 @@ export function RadialRankingGauge({
       </svg>
       <div className="erp-radial-legend">
         {items.slice(0, 4).map((it, idx) => (
-          <span key={it.name} className="erp-radial-item">
+          <span key={it.name} className="erp-radial-item" title={`${it.name}: ${Math.round((it.value / base) * 100)}% of sales`}>
             <i style={{ background: colors[idx % colors.length] }} />
             <span className="erp-radial-name">{it.name}</span>
+            <span className="erp-tabular">{Math.round((it.value / base) * 100)}%</span>
           </span>
         ))}
       </div>
+      <p className="erp-radial-note">{top.name} leads with {topShare}% of issued sales</p>
     </div>
   );
 }

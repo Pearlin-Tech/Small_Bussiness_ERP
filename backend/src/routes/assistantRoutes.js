@@ -7,8 +7,9 @@ import { requireActiveMembership, requireRole } from '../middleware/rbac.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { fail, handle, parse } from '../lib/http.js';
 import { assistantConfig, loadSettings } from '../lib/integrations.js';
-import { HELP_DOCS } from '../lib/ai/helpDocs.js';
+import { helpIndex } from '../lib/ai/retrieval.js';
 import { chunkText } from '../lib/ai/textSearch.js';
+import { smallTalkReply } from '../lib/ai/smalltalk.js';
 import { gateQuestion, parsePeriod, SUGGESTIONS } from '../lib/ai/gate.js';
 import { retrieveLive } from '../lib/ai/retrievers.js';
 import { describeAiError, streamAnswer } from '../lib/ai/assistant.js';
@@ -50,7 +51,7 @@ assistantRouter.post('/ask', createRateLimiter({ windowMs: 60_000, max: 20, mess
   const { question, conversationId = crypto.randomUUID() } = parse(askSchema, req.body);
   const { businessId, role, user } = req.auth;
   const history = (await prisma.aiQuery.findMany({ where: { businessId, userId: user.id, conversationId, outcome: { in: ['ANSWERED', 'EXTRACTED'] } }, orderBy: { createdAt: 'desc' }, take: 3 })).reverse();
-  const gate = gateQuestion({ question, role, docs: [...HELP_DOCS, ...(await notesFor(businessId, role))], previous: history.at(-1)?.question });
+  const gate = gateQuestion({ question, role, docs: [...helpIndex(), ...(await notesFor(businessId, role))], previous: history.at(-1)?.question });
 
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   const send = (type, data) => res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`);
@@ -70,6 +71,12 @@ assistantRouter.post('/ask', createRateLimiter({ windowMs: 60_000, max: 20, mess
   };
 
   try {
+    if (gate.smalltalk) {
+      const message = smallTalkReply(gate.smalltalk, { name: user.name, role });
+      send('text', { text: message });
+      send('suggestions', { items: SUGGESTIONS[role] });
+      return await finish({ answer: message, outcome: 'SMALLTALK' });
+    }
     if (!gate.allow) return await declined(gate.reason, gate.message);
     const period = parsePeriod(gate.query === question ? question : `${question} ${gate.query}`);
     const live = await retrieveLive({ businessId, role, topics: gate.topics, query: gate.query, invoiceNo: gate.invoiceNo, period, guide: gate.guide });

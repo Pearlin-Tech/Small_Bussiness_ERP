@@ -9,7 +9,9 @@
     "dev": "node --watch server.js",
     "build": "prisma generate && node scripts/migrate.mjs",
     "postinstall": "prisma generate",
-    "migrate": "node scripts/migrate.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "backup": "node scripts/backup.mjs",
+    "backup:prune": "node scripts/backup.mjs --prune"
   },
   "keywords": [],
   "author": "",

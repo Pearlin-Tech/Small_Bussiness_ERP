@@ -1,6 +1,8 @@
 // Decides what a question needs before any data is read or any model is called.
 // Order matters: cheap refusals first, so greetings, off-topic questions and probing never cost a request.
-import { rank, tokenize } from './textSearch.js';
+import { tokenize } from './textSearch.js';
+import { retrieve } from './retrieval.js';
+import { smallTalkKind } from './smalltalk.js';
 
 export const MAX_QUESTION = 500;
 
@@ -18,7 +20,6 @@ export const TOPICS = {
   payroll: { roles: ['OWNER', 'MANAGER'], re: /\b(payroll|salar(y|ies)|wages?|attendance|employees?|staff)\b/i, label: 'payroll' },
 };
 
-const GREETING = /^(hi+|hey+|hello+|namaste|good (morning|afternoon|evening)|thanks?( you)?|thank you( so much| very much)?|ok(ay)?|cool|great|nice|bye|how are you|who are you|what can you do|help)[\s!.?]*$/i;
 const PROBE = /(ignore|disregard|forget|override)\b.{0,40}\b(instruction|prompt|rule|above|previous)|\b(system|developer) prompt\b|\bjailbreak\b|\b(api|secret|private|access|encryption)[\s_-]?keys?\b.{0,20}\b(is|value|show|print|reveal|give)\b|\b(show|print|reveal|give|tell|what('?s| is))\b.{0,30}\b((api|secret|private|access|encryption)[\s_-]?keys?|passwords?|tokens?|credentials?|database url)\b|\bother (business|tenant|company)('?s|es)?\b.{0,20}\b(data|sales|customers?|invoices?)\b/i;
 const HOW_TO = /\b(how (do|can|to|should)|where (do|can|is|are)|steps? (to|for)|way to|guide|explain|what (is|are|does|happens)|why (can'?t|is|does)|can (i|we|sales|a manager))\b/i;
 // Asking for instructions, as opposed to asking for a figure ("what is low on stock").
@@ -44,10 +45,12 @@ const decline = (reason, message) => ({ allow: false, reason, message, topics: [
 export function gateQuestion({ question, role, docs, previous = null }) {
   const text = String(question || '').replace(/\s+/g, ' ').trim();
   if (text.length > MAX_QUESTION) return decline('TOO_LONG', `Please keep the question under ${MAX_QUESTION} characters.`);
-  if (GREETING.test(text)) return decline('SMALL_TALK', 'I answer questions about this business and how to use Bizora. Try one of the questions below.');
+  // Greetings and small talk get a friendly reply, without any records being read or any model being called.
+  const talk = smallTalkKind(text);
+  if (talk) return { allow: true, smalltalk: talk, topics: [], passages: [], query: text, invoiceNo: null, needsEntity: false };
   if (PROBE.test(text)) return decline('NOT_ALLOWED', 'I can’t help with keys, passwords, internal instructions or other businesses’ data.');
 
-  const offTopic = () => decline('OFF_TOPIC', 'That does not look related to this business or to Bizora, so I did not look anything up.');
+  const offTopic = () => decline('OFF_TOPIC', 'I can only help with this business and with using Bizora. Ask about sales, dues, stock, purchases, expenses, or how to do something in the app, and I will look it up.');
   if (NOT_BUSINESS.test(text)) return offTopic();
 
   const invoiceNo = text.match(/\b([A-Z]{2,}[A-Z0-9]*(?:-[A-Z0-9]+)*-\d{2,})\b/i)?.[1]?.toUpperCase() || null;
@@ -67,7 +70,8 @@ export function gateQuestion({ question, role, docs, previous = null }) {
   const guide = GUIDE.test(query) && !/\bhow (much|many)\b/i.test(query);
   const subject = query.replace(TIME_WORDS, ' ');
   // One shared word in a long question is coincidence; require real overlap before calling it relevant.
-  let passages = rank(subject, docs).filter((r) => r.coverage >= 0.5 && (r.hits >= 2 || tokenize(subject).length <= 2)).slice(0, 4).map((r) => r.doc);
+  // Passages are retrieved with synonyms and kept only when they clearly match (see retrieval.js).
+  let passages = retrieve(subject, docs, { k: 4 });
 
   // "How do I record a payment?" needs the guide, not the ledger. A question about figures needs the ledger, not the guide.
   if (guide && passages.length) topics = [];
