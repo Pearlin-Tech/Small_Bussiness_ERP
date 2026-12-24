@@ -209,6 +209,16 @@ createRoot(rootEl).render(
   </React.StrictMode>
 );
 
+// Unexpected browser errors are sent to the server log (message and first line of the stack only).
+const reportError = (message, stack) => {
+  try {
+    const body = JSON.stringify({ message: String(message || '').slice(0, 300), stack: String(stack || '').split('\n').slice(0, 2).join('\n').slice(0, 500), path: window.location.pathname.slice(0, 120), at: new Date().toISOString() });
+    navigator.sendBeacon?.('/api/client-errors', new Blob([body], { type: 'application/json' })) || fetch('/api/client-errors', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
+  } catch { /* reporting must never break the page */ }
+};
+window.addEventListener('error', (e) => reportError(e.message, e.error?.stack));
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.message || e.reason, e.reason?.stack));
+
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.catch(() => {});
 }

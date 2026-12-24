@@ -223,3 +223,62 @@
   .ais__do li { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .ais, .ais__sheet, .ais__body { animation: none; } .ais__bar i { transition: none; } }
+
+/* Overlays sit outside the workspace element, so they carry their own colours (light and dark). */
+.ais, .x-dialog, .dock {
+  --e-surface: #ffffff; --e-surface-alt: #f8fafc; --e-border: #e2e8f0; --e-border-strong: #cbd5e1;
+  --e-ink: #0f172a; --e-ink-2: #334155; --e-muted: #64748b;
+  --e-teal: #0d9488; --e-teal-dark: #0f766e; --e-teal-soft: #f0fdfa;
+  --e-red: #b91c1c; --e-red-soft: #fef2f2; --e-amber: #b45309; --e-amber-soft: #fffbeb;
+  --e-green: #047857; --e-green-soft: #ecfdf5;
+}
+:root[data-theme='dark'] .ais, :root[data-theme='dark'] .x-dialog, :root[data-theme='dark'] .dock {
+  --e-surface: #111827; --e-surface-alt: #0f172a; --e-border: #1f2937; --e-border-strong: #334155;
+  --e-ink: #f1f5f9; --e-ink-2: #cbd5e1; --e-muted: #94a3b8;
+  --e-teal: #14b8a6; --e-teal-dark: #5eead4; --e-teal-soft: #0d2b2a;
+  --e-red: #fca5a5; --e-red-soft: #2c1518; --e-amber: #fbbf24; --e-amber-soft: #2a2110;
+  --e-green: #6ee7b7; --e-green-soft: #0c2a20;
+}
+.ais__sheet { background: var(--e-surface); box-shadow: 0 30px 80px rgba(15, 23, 42, 0.35), 0 0 0 1px var(--e-border); }
+.ais { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ais__sheet { isolation: isolate; }
+.ais__body > * { animation: ais-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ais__body > *:nth-child(2) { animation-delay: 60ms; }
+.ais__body > *:nth-child(3) { animation-delay: 120ms; }
+.ais__body > *:nth-child(4) { animation-delay: 180ms; }
+@keyframes ais-rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .ais__body > * { animation: none; } }
+
+/* ===== Workspace polish: press feedback, active indicator, focus rings ===== */
+.erp-btn { transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease; }
+.erp-btn:active:not(:disabled) { transform: translateY(0) scale(0.97); box-shadow: none; }
+.erp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.erp-btn:focus-visible, .erp-nav-item:focus-visible, .erp-icon-btn:focus-visible, .erp-seg-btn:focus-visible, .ask__sug:focus-visible, .setup__item:focus-visible {
+  outline: 2px solid var(--e-teal); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(13, 148, 136, 0.18);
+}
+/* Sidebar: the active item gets a bar that slides in, instead of only changing colour */
+.erp-nav-item { position: relative; transition: background 160ms ease, color 160ms ease, transform 160ms ease; }
+.erp-nav-item:hover:not(.erp-nav-item--active) { transform: translateX(2px); }
+.erp-nav-item--active::before {
+  content: ''; position: absolute; left: -10px; top: 20%; bottom: 20%; width: 3px; border-radius: 3px;
+  background: var(--e-teal); animation: nav-bar 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes nav-bar { from { transform: scaleY(0); } }
+/* Cards settle in with a short stagger on first paint */
+.erp-kpi-grid > .erp-kpi, .erp-kpi-grid > article { animation: erp-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.erp-kpi-grid > :nth-child(2) { animation-delay: 60ms; }
+.erp-kpi-grid > :nth-child(3) { animation-delay: 120ms; }
+.erp-kpi-grid > :nth-child(4) { animation-delay: 180ms; }
+.erp-card--hover:hover { transform: translateY(-2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-btn, .erp-btn:active, .erp-nav-item, .erp-nav-item:hover, .erp-card--hover:hover { transition: none !important; transform: none !important; }
+  .erp-nav-item--active::before, .erp-kpi-grid > .erp-kpi, .erp-kpi-grid > article { animation: none !important; }
+}
+
+/* Touch screens: every control is at least 44 px, as recommended for touch */
+@media (pointer: coarse) {
+  .erp-btn, .erp-icon-btn, .erp-seg-btn, .erp-menu-btn, .erp-nav-item, .erp-avatar-btn, .erp-alert-btn, .ask__sug, .ask__ref { min-height: 44px; min-width: 44px; }
+  .erp-btn--sm { min-height: 44px; }
+  .erp-icon-btn { width: 44px; height: 44px; }
+}

@@ -1766,7 +1766,7 @@ export function ModulesView({
               <table className="erp-table">
                 <thead><tr><th>PO #</th><th>Supplier</th><th>Received</th><th>Status</th><th className="erp-num">Total</th></tr></thead>
                 <tbody>
-                  {rows.map((po) => (
+                  {rows.slice((page - 1) * pageSize, page * pageSize).map((po) => (
                     <tr
                       key={po.id}
                       className={`erp-hover-row ${previewPo?.id === po.id ? 'erp-hover-row--selected' : ''}`}
@@ -1783,6 +1783,7 @@ export function ModulesView({
                 </tbody>
               </table>
             </div>
+            <PaginationBar page={page} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
           </section>
 
           <aside className="erp-inspector" aria-label="Purchase order inspector">
@@ -2267,7 +2268,7 @@ export function ModulesView({
               <table className="erp-table">
                 <thead><tr><th>Reference</th><th>Party</th><th>Type</th><th>Status</th><th className="erp-num">Amount</th></tr></thead>
                 <tbody>
-                  {rows.map((pay) => (
+                  {rows.slice((page - 1) * pageSize, page * pageSize).map((pay) => (
                     <tr
                       key={pay.id}
                       className={`erp-hover-row ${previewPay?.id === pay.id ? 'erp-hover-row--selected' : ''}`}
@@ -2284,6 +2285,7 @@ export function ModulesView({
                 </tbody>
               </table>
             </div>
+            <PaginationBar page={page} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
           </section>
 
           <aside className="erp-inspector" aria-label="Payment voucher preview">
@@ -2409,7 +2411,7 @@ export function ModulesView({
               <table className="erp-table">
                 <thead><tr><th>Voucher</th><th>Category</th><th>Vendor</th><th>Status</th><th className="erp-num">Amount</th></tr></thead>
                 <tbody>
-                  {rows.map((exp) => (
+                  {rows.slice((page - 1) * pageSize, page * pageSize).map((exp) => (
                     <tr
                       key={exp.id}
                       className={`erp-hover-row ${previewExp?.id === exp.id ? 'erp-hover-row--selected' : ''}`}
@@ -2426,6 +2428,7 @@ export function ModulesView({
                 </tbody>
               </table>
             </div>
+            <PaginationBar page={page} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
           </section>
 
           <aside className="erp-inspector" aria-label="Expense voucher preview">

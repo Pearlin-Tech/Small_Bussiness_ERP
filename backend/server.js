@@ -802,6 +802,13 @@ app.use('/api/group', groupRouter);
 app.use('/api/assistant', assistantRouter);
 app.use('/api', erpRouter);
 
+// Browser error reports: stored in the server log only. Rate limited, because any visitor can send them.
+app.post('/api/client-errors', createRateLimiter({ windowMs: 60_000, max: 30 }), (req, res) => {
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  console.warn('[client-error]', String(b.path || '').slice(0, 120), String(b.message || '').slice(0, 300), String(b.stack || '').slice(0, 500));
+  res.status(204).end();
+});
+
 // Final error handler (hides internal stack traces from responses)
 app.use((err, _req, res, _next) => {
   if (err?.type === 'entity.parse.failed') {

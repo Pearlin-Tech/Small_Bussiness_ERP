@@ -8,7 +8,7 @@ import type { ModuleId, RoleKey } from '../types';
 export type Source = { title: string; module: string; kind: 'live' | 'help' | 'note'; text: string };
 export type Turn = { id: string; question: string; answer: string; sources: Source[]; cited: number[]; note?: string; suggestions?: string[]; state: 'waiting' | 'writing' | 'done' | 'declined' | 'error' };
 export type AssistantHome = { connected: boolean; provider: 'gemini' | 'claude' | null; records: Record<'invoices' | 'customers' | 'products' | 'suppliers' | 'expenses', number> | null; suggestions: string[]; notes: { id: string; title: string; content: string; roles: string[] }[] };
-type Ctx = { home: AssistantHome | null; homeError: string; reloadHome: () => Promise<void>; openSetup: () => void; turns: Turn[]; working: boolean; ask: (q: string) => void; stop: () => void; reset: () => void };
+type Ctx = { setupOpen: boolean; home: AssistantHome | null; homeError: string; reloadHome: () => Promise<void>; openSetup: () => void; turns: Turn[]; working: boolean; ask: (q: string) => void; stop: () => void; reset: () => void };
 
 const AssistantContext = createContext<Ctx | null>(null);
 export const useAssistant = () => useContext(AssistantContext)!;
@@ -19,6 +19,7 @@ export function AssistantProvider({ isLive, role, businessId, children }: { isLi
   const [setup, setSetup] = useState(false);
   const seenKey = `bizora_ai_setup_${businessId}`;
   const openSetup = useCallback(() => setSetup(true), []);
+  const setupOpen = setup;
   const closeSetup = useCallback(() => { setSetup(false); try { localStorage.setItem(seenKey, '1'); } catch { /* asked again next visit */ } }, [seenKey]);
   // Offered once, to the owner only, when no key is connected.
   useEffect(() => {
@@ -63,11 +64,11 @@ export function AssistantProvider({ isLive, role, businessId, children }: { isLi
     }
   }, []);
   const value = useMemo(() => ({
-    home, homeError, reloadHome, openSetup,
+    setupOpen, home, homeError, reloadHome, openSetup,
     turns, working, ask,
     stop: () => abort.current?.abort(),
     reset: () => { abort.current?.abort(); conversation.current = undefined; setTurns([]); },
-  }), [home, homeError, reloadHome, openSetup, turns, working, ask]);
+  }), [setupOpen, home, homeError, reloadHome, openSetup, turns, working, ask]);
   return <AssistantContext.Provider value={value}>{children}{setup && <AssistantSetup onClose={closeSetup} />}</AssistantContext.Provider>;
 }
 
@@ -145,7 +146,7 @@ const suggestionsFor = (m: ModuleId, role: RoleKey) => {
 };
 
 export function AssistantDock({ module, moduleLabel, role, canOpen, onOpenModule }: { module: ModuleId; moduleLabel: string; role: RoleKey; canOpen: (m: string) => boolean; onOpenModule: (m: ModuleId) => void }) {
-  const { turns, working, ask, reset, home, openSetup } = useAssistant();
+  const { turns, working, ask, reset, home, openSetup, setupOpen } = useAssistant();
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [unread, setUnread] = useState(false);
@@ -158,20 +159,23 @@ export function AssistantDock({ module, moduleLabel, role, canOpen, onOpenModule
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.setTimeout(() => { setOpen(false); setClosing(false); launcher.current?.focus({ preventScroll: true }); }, still ? 0 : 170);
   }, []);
+  // The guided setup is a full dialog of its own, so the launcher steps aside while it is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (setupOpen) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); if (open) close(); else { setOpen(true); setUnread(false); } }
       if (e.key === 'Escape' && open) close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, close]);
+  }, [open, close, setupOpen]);
   useEffect(() => {
     if (wasWorking.current && !working && !open && turns.length) setUnread(true);
     wasWorking.current = working;
   }, [working, open, turns.length]);
   useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [turns, open]);
 
+  if (setupOpen) return null;
   return (
     <div className="dock x-view">
       {open && (

@@ -2,35 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Header } from '../components/Header';
 import { IconArrowUpRight } from '../components/Icons';
 
-const SAMPLE_REVIEWS = [
-  {
-    id: 'sample-1',
-    userName: 'Rajesh Patel',
-    businessName: 'Shreeji Electricals · Ahmedabad',
-    rating: 5,
-    message: 'Switching from spreadsheets to Bizora cut our daily invoicing time in half. The A4 Tax Invoice PDF with our logo looks sharp to every client.',
-    createdAt: '2026-12-18',
-    sample: true,
-  },
-  {
-    id: 'sample-2',
-    userName: 'Neha Sharma',
-    businessName: 'Kiran Hardware Supplies · Surat',
-    rating: 5,
-    message: 'Low-stock alerts saved us from running out of fast-moving items twice this month. Our staff only see the modules they need.',
-    createdAt: '2026-12-14',
-    sample: true,
-  },
-  {
-    id: 'sample-3',
-    userName: 'Vikram Mehta',
-    businessName: 'Mehta Packaging · Vadodara',
-    rating: 4,
-    message: 'Customer ledgers, supplier payables, and CSV exports all stay in sync automatically. Dark mode is super easy on the eyes late at night.',
-    createdAt: '2026-12-10',
-    sample: true,
-  },
-];
+
 
 export function ReviewsPage({ onNavigate }) {
   const [liveReviews, setLiveReviews] = useState([]);
@@ -48,15 +20,13 @@ export function ReviewsPage({ onNavigate }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const showingSamples = liveReviews.length === 0;
-  const allReviews = showingSamples ? SAMPLE_REVIEWS : liveReviews;
+  const allReviews = liveReviews;
   const filtered = filterRating === 'all'
     ? allReviews
     : allReviews.filter((r) => (r.rating || 5) === Number(filterRating));
 
-  const avg = allReviews.length
-    ? (allReviews.reduce((s, r) => s + (r.rating || 5), 0) / allReviews.length).toFixed(1)
-    : '5.0';
+  const rated = allReviews.filter((r) => r.rating);
+  const avg = rated.length ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1) : null;
 
   return (
     <div style={{ minHeight: '100vh', background: '#0b0d17', color: '#f8fafc', fontFamily: 'var(--font-sans)' }}>
@@ -76,12 +46,12 @@ export function ReviewsPage({ onNavigate }) {
 
           <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '8px 16px', padding: '12px 20px', borderRadius: 24, maxWidth: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 22, fontWeight: 800, color: '#ffffff' }}>{avg}</span>
-              <span style={{ color: '#fbbf24', fontSize: 16, letterSpacing: 1 }}>★★★★★</span>
+              <span style={{ fontSize: 22, fontWeight: 800, color: '#ffffff' }}>{avg ?? '—'}</span>
+              <span style={{ color: '#fbbf24', fontSize: 16, letterSpacing: 1 }} aria-hidden="true">★★★★★</span>
             </div>
             <span style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.16)' }} />
             <span style={{ fontSize: 13.5, color: '#cbd5e1' }}>
-              {allReviews.length} {showingSamples ? 'sample' : 'verified'} reviews
+              {loading ? 'Loading reviews' : allReviews.length === 0 ? 'No reviews yet' : `${allReviews.length} ${allReviews.length === 1 ? 'review' : 'reviews'} from customers`}
             </span>
           </div>
         </div>
@@ -118,6 +88,12 @@ export function ReviewsPage({ onNavigate }) {
           <div style={{ textAlign: 'center', padding: 48, color: '#94a3b8' }}>Loading reviews…</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 20 }}>
+            {!loading && filtered.length === 0 && (
+              <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '48px 20px', borderRadius: 18, border: '1px dashed rgba(255,255,255,0.16)', color: '#94a3b8' }}>
+                <strong style={{ display: 'block', color: '#f8fafc', fontSize: 17, marginBottom: 6 }}>{allReviews.length ? 'No reviews with this rating' : 'No reviews yet'}</strong>
+                {allReviews.length ? 'Try another rating filter.' : 'Reviews appear here after businesses share their feedback from inside Bizora.'}
+              </div>
+            )}
             {filtered.map((rev) => (
               <article
                 key={rev.id}
@@ -136,11 +112,6 @@ export function ReviewsPage({ onNavigate }) {
                     {'★'.repeat(Math.max(1, Math.min(5, rev.rating || 5)))}
                     <span style={{ color: 'rgba(255,255,255,0.18)' }}>{'★'.repeat(Math.max(0, 5 - (rev.rating || 5)))}</span>
                   </div>
-                  {rev.sample && (
-                    <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#94a3b8', background: 'rgba(255,255,255,0.06)', padding: '3px 8px', borderRadius: 999 }}>
-                      Sample
-                    </span>
-                  )}
                 </div>
                 <p style={{ color: '#e2e8f0', fontSize: 14.5, lineHeight: 1.65, margin: 0 }}>
                   &ldquo;{rev.message}&rdquo;
@@ -157,10 +128,6 @@ export function ReviewsPage({ onNavigate }) {
               </article>
             ))}
           </div>
-        )}
-
-        {!loading && filtered.length === 0 && (
-          <div style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>No reviews match this rating filter yet.</div>
         )}
 
         <div style={{ marginTop: 54, padding: '28px 26px', borderRadius: 20, background: 'linear-gradient(135deg, rgba(13,148,136,0.16) 0%, rgba(15,23,42,0.85) 100%)', border: '1px solid rgba(45,212,191,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 18 }}>

@@ -167,6 +167,26 @@ export function AuthProvider({ children }) {
     return loadProfile({ businessId });
   }, [loadProfile]);
 
+  // Signs out after 30 minutes without any activity, then returns to the sign-in page with a note.
+  useEffect(() => {
+    if (!fbUser || !profile) return undefined;
+    const LIMIT = 30 * 60_000;
+    let timer;
+    const expire = () => {
+      try { sessionStorage.setItem('bizora_idle', '1'); } catch { /* the note is optional */ }
+      firebaseSignOut(auth).finally(() => {
+        setStoredBusinessId('');
+        writeCachedProfile(null);
+        window.location.replace('/login');
+      });
+    };
+    const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(expire, LIMIT); };
+    const events = ['pointerdown', 'keydown', 'scroll', 'touchstart', 'focus'];
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
+    reset();
+    return () => { window.clearTimeout(timer); events.forEach((e) => window.removeEventListener(e, reset)); };
+  }, [fbUser, profile]);
+
   const signOut = useCallback(async () => {
     setStoredBusinessId('');
     writeCachedProfile(null);

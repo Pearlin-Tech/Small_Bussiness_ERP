@@ -250,6 +250,9 @@ export function DashboardOverview({
               {DashIcon.refresh(13)} Reset
             </button>
           )}
+          <button type="button" className="erp-btn erp-btn--sm" onClick={() => onOpenAction('product')}>
+            {DashIcon.plus(13)} Product
+          </button>
           <button type="button" className="erp-btn erp-btn--sm" onClick={() => onOpenAction('customer')}>
             {DashIcon.plus(13)} Customer
           </button>

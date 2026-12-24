@@ -65,7 +65,13 @@ export function AuthPage({ mode = 'login', onNavigate }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState(() => {
+    try {
+      if (!sessionStorage.getItem('bizora_idle')) return '';
+      sessionStorage.removeItem('bizora_idle');
+      return 'You were signed out after 30 minutes without activity. Sign in again to continue.';
+    } catch { return ''; }
+  });
   const [fieldErrors, setFieldErrors] = useState({});
 
   // Register state (name, email, password)
