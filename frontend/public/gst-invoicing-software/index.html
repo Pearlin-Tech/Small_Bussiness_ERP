@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GST Invoicing Software for Small Business | Bizora</title>
+  <meta name="description" content="Create GST invoices with GSTIN, HSN and tax, print PDF bills, track payments, and export GSTR-1 and e-invoice data. Bizora invoicing for Indian small businesses." />
+  <meta name="robots" content="index,follow,max-image-preview:large" />
+  <link rel="canonical" href="https://smallbussinesserp.vercel.app/gst-invoicing-software/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Bizora" />
+  <meta property="og:title" content="GST Invoicing Software for Small Business | Bizora" />
+  <meta property="og:description" content="Create GST invoices with GSTIN, HSN and tax, print PDF bills, track payments, and export GSTR-1 and e-invoice data. Bizora invoicing for Indian small businesses." />
+  <meta property="og:url" content="https://smallbussinesserp.vercel.app/gst-invoicing-software/" />
+  <meta property="og:image" content="https://smallbussinesserp.vercel.app/icons/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=5" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Bizora","applicationCategory":"BusinessApplication","operatingSystem":"Web browser, Android, iOS (installable web app)","description":"Create GST invoices with GSTIN, HSN and tax, print PDF bills, track payments, and export GSTR-1 and e-invoice data. Bizora invoicing for Indian small businesses.","url":"https://smallbussinesserp.vercel.app/gst-invoicing-software/","license":"https://www.apache.org/licenses/LICENSE-2.0","featureList":["Invoices with GSTIN, HSN code, tax rate, discount and the place of supply","Printable and downloadable PDF invoices with your UPI or bank details","Sequential invoice numbers that never repeat, even when an invoice is cancelled","GST summary for the month with a check for missing HSN codes, states or GSTINs","Download GSTR-1 JSON, and e-invoice and e-way bill JSON for a single invoice, ready to upload on the government portal","Cancelled invoices and their stock restores are recorded, so the history stays complete"]},{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does Bizora file my GST return?","acceptedAnswer":{"@type":"Answer","text":"No. Bizora prepares the JSON for GSTR-1 and the e-invoice or e-way bill data. You upload it on the government portal yourself."}},{"@type":"Question","name":"Can I print a GST invoice as PDF?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open an invoice and download or print it. The PDF includes your GSTIN, the tax breakup and your payment details."}},{"@type":"Question","name":"What happens if I cancel an invoice?","acceptedAnswer":{"@type":"Answer","text":"The invoice stays in the history with its number, and the stock it reduced is restored. Only an owner or manager can cancel."}}]},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Bizora","item":"https://smallbussinesserp.vercel.app/"},{"@type":"ListItem","position":2,"name":"GST invoicing software for small business","item":"https://smallbussinesserp.vercel.app/gst-invoicing-software/"}]}]</script>
+  <style>
+    :root { --ink:#17211d; --muted:#4f5d57; --paper:#f6f2e9; --card:#fffdf8; --line:#dcd4c3; --accent:#1e5b49; }
+    * { box-sizing: border-box; }
+    body { margin:0; font: 16px/1.65 Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:var(--paper); }
+    header, main, footer { width:min(980px, 100% - 40px); margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:22px 0; flex-wrap:wrap; }
+    .brand { font-weight:800; color:var(--ink); text-decoration:none; font-size:18px; }
+    .cta, .btn { display:inline-block; background:var(--accent); color:#fff; padding:12px 22px; border-radius:999px; text-decoration:none; font-weight:600; }
+    h1 { font:800 clamp(30px,4.6vw,46px)/1.12 'Plus Jakarta Sans', Inter, sans-serif; letter-spacing:-0.02em; margin:14px 0 14px; }
+    h2 { font:700 24px/1.25 'Plus Jakarta Sans', Inter, sans-serif; margin:40px 0 12px; }
+    h3 { font:700 18px/1.3 'Plus Jakarta Sans', Inter, sans-serif; margin:0 0 6px; }
+    .lead { font-size:18px; color:var(--muted); max-width:70ch; }
+    ul.features { padding:0; list-style:none; display:grid; gap:10px; }
+    ul.features li { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; position:relative; padding-left:40px; }
+    ul.features li::before { content:""; position:absolute; left:18px; top:22px; width:9px; height:9px; border-radius:50%; background:var(--accent); }
+    ol.steps { padding:0; list-style:none; display:grid; gap:12px; counter-reset:s; }
+    ol.steps li { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px 16px 62px; position:relative; }
+    ol.steps li::before { counter-increment:s; content:counter(s); position:absolute; left:18px; top:16px; width:30px; height:30px; border-radius:50%; background:#dcebe4; color:var(--accent); font-weight:700; display:grid; place-items:center; }
+    .faq dt { font-weight:700; margin-top:14px; }
+    .faq dd { margin:4px 0 0; color:var(--muted); }
+    .band { background:var(--accent); color:#f3f8f5; border-radius:22px; padding:30px; margin:44px 0; }
+    .band h2 { color:#fff; margin-top:0; }
+    .band .btn { background:#fff; color:var(--accent); }
+    nav.links { display:flex; flex-wrap:wrap; gap:8px 18px; margin:10px 0 0; }
+    nav.links a { color:var(--muted); text-decoration:none; font-size:14px; }
+    footer { border-top:1px solid var(--line); padding:26px 0 40px; margin-top:40px; color:var(--muted); font-size:14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">Bizora</a>
+    <a class="cta" href="/login">Sign in</a>
+  </header>
+  <main>
+    <p class="lead" style="margin:0">Bizora · Business operations for small businesses</p>
+    <h1>GST invoicing software for small business</h1>
+    <p class="lead">Make GST invoices from the same records that hold your stock and payments. Each invoice shows your GSTIN, the customer details, the HSN code and tax for every line, and the total. Bizora then helps you prepare the GST data for the month, so the figures in your returns match the invoices you issued.</p>
+    <a class="cta" href="/login">Open your workspace</a>
+
+    <h2>What you can do</h2>
+    <ul class="features">
+      <li>Invoices with GSTIN, HSN code, tax rate, discount and the place of supply</li>
+      <li>Printable and downloadable PDF invoices with your UPI or bank details</li>
+      <li>Sequential invoice numbers that never repeat, even when an invoice is cancelled</li>
+      <li>GST summary for the month with a check for missing HSN codes, states or GSTINs</li>
+      <li>Download GSTR-1 JSON, and e-invoice and e-way bill JSON for a single invoice, ready to upload on the government portal</li>
+      <li>Cancelled invoices and their stock restores are recorded, so the history stays complete</li>
+    </ul>
+
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><h3>Add your GSTIN and product HSN codes</h3><span>Your business GSTIN and each product HSN code appear on every invoice.</span></li>
+      <li><h3>Issue the invoice</h3><span>Pick the customer and products. Tax is calculated for each line and the invoice is numbered in sequence.</span></li>
+      <li><h3>Prepare the month’s GST data</h3><span>Open GST & e-invoice, fix anything it lists, and download the JSON to upload on the portal.</span></li>
+    </ol>
+
+    <h2>Questions people ask</h2>
+    <dl class="faq">
+      <dt>Does Bizora file my GST return?</dt><dd>No. Bizora prepares the JSON for GSTR-1 and the e-invoice or e-way bill data. You upload it on the government portal yourself.</dd>
+      <dt>Can I print a GST invoice as PDF?</dt><dd>Yes. Open an invoice and download or print it. The PDF includes your GSTIN, the tax breakup and your payment details.</dd>
+      <dt>What happens if I cancel an invoice?</dt><dd>The invoice stays in the history with its number, and the stock it reduced is restored. Only an owner or manager can cancel.</dd>
+    </dl>
+
+    <section class="band">
+      <h2>Start with the business you have today</h2>
+      <p>Sign in to Bizora, or register a business from the sign-in page, and add your first customer in minutes.</p>
+      <a class="btn" href="/login">Sign in or register</a>
+    </section>
+
+    <h2>Explore Bizora</h2>
+    <nav class="links">
+      <a href="/">Home</a>
+      <a href="/small-business-erp-software/">Small business ERP</a><a href="/gst-invoicing-software/">GST invoicing</a><a href="/inventory-management-software/">Inventory management</a><a href="/payment-tracking-software/">Payment tracking and receivables</a>
+      <a href="/articles/">Guides</a>
+      <a href="/reviews">Reviews</a>
+    </nav>
+  </main>
+  <footer>
+    <div>Bizora is open source under the Apache 2.0 licence. Amounts are in Indian rupees; dates follow the Indian calendar.</div>
+  </footer>
+</body>
+</html>

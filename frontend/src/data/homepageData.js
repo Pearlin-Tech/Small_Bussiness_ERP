@@ -15,6 +15,7 @@ export const NAV_LINKS = [
   { label: 'Modules', href: '#modules' },
   { label: 'Roles', href: '#roles' },
   { label: 'Reports', href: '#reports' },
+  { label: 'Guides', href: '/articles/' },
   { label: 'Reviews', href: '/reviews' },
 ];
 

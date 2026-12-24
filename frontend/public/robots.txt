@@ -4,4 +4,10 @@ Allow: /
 Disallow: /app
 Disallow: /api/
 
+# Public search pages are welcome; the workspace and sign-in flow stay private.
+Allow: /small-business-erp-software/
+Allow: /gst-invoicing-software/
+Allow: /inventory-management-software/
+Allow: /payment-tracking-software/
+
 Sitemap: https://smallbussinesserp.vercel.app/sitemap.xml

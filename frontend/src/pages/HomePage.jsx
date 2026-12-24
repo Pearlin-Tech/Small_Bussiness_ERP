@@ -623,6 +623,7 @@ export function HomePage({ onNavigate }) {
                     <li><a href="/login" onClick={(event) => handleRouteClick(event, '/login')}>Sign in</a></li>
                     <li><a href="/register" onClick={(event) => handleRouteClick(event, '/register')}>Register business</a></li>
                     <li><a href="#faq">FAQ</a></li>
+                    <li><a href="/articles/">Guides</a></li>
                   </ul>
                 </div>
                 <div>

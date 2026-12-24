@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://smallbussinesserp.vercel.app/"><strong>Visit the website</strong></a> · <a href="https://smallbussinesserp.vercel.app/gst-invoicing-software/">GST invoicing</a> · <a href="https://smallbussinesserp.vercel.app/inventory-management-software/">Inventory</a> · <a href="https://smallbussinesserp.vercel.app/payment-tracking-software/">Payments</a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-0f766e.svg" /></a>
   <img alt="Installable web app" src="https://img.shields.io/badge/web%20app-installable-0f766e.svg" />
   <img alt="Multi-business" src="https://img.shields.io/badge/workspaces-multi--business-0f766e.svg" />

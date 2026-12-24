@@ -1,9 +1,9 @@
 // Per-route document metadata. Only facts the product is sure of are used here: no addresses, ratings or domains.
 const HOME_DESCRIPTION =
-  'Bizora brings customers, inventory, purchasing, invoicing, payments, expenses, and operational reports into one clear workspace.';
+  'Bizora is small business ERP software for GST invoicing, stock, purchases, payments, expenses and reports, in one workspace built for Indian small businesses.';
 
 const ROUTE_META = {
-  '/': { title: 'Bizora — Business Operations', description: HOME_DESCRIPTION, robots: 'index,follow' },
+  '/': { title: 'Bizora: small business ERP for billing, GST, stock and payments', description: HOME_DESCRIPTION, robots: 'index,follow' },
   '/reviews': { title: 'Reviews — Bizora', description: 'Feedback about Bizora from the businesses that use it.', robots: 'index,follow' },
   '/login': { title: 'Sign in — Bizora', description: 'Sign in to your Bizora business workspace.', robots: 'noindex,follow' },
   '/register': { title: 'Create account — Bizora', description: 'Create a Bizora account for your business.', robots: 'noindex,follow' },

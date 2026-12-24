@@ -78,7 +78,9 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((res) => {
           // Only app routes (no file extension) refresh the cached shell; other HTML files never replace it.
-          const isAppRoute = !/\.[a-z0-9]+$/i.test(new URL(request.url).pathname);
+          // Only the app's own routes refresh the cached shell. Static pages (landing pages, files) never do.
+          const path = new URL(request.url).pathname;
+          const isAppRoute = path === '/' || path.startsWith('/app') || ['/login', '/register', '/reset-password', '/reviews'].includes(path);
           if (res && res.ok && isAppRoute) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});

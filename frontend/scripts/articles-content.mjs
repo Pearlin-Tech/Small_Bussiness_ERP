@@ -1,0 +1,62 @@
+// Practical guides for small business owners. General guidance only: check current rules with an accountant.
+export const ARTICLES = [
+  {
+    slug: 'how-to-make-a-gst-invoice',
+    title: 'How to make a GST invoice for a small business',
+    description: 'What a GST tax invoice must show, a step-by-step way to make one, and the mistakes that cause returns to be rejected. Plain guidance for Indian small businesses.',
+    h1: 'How to make a GST invoice for a small business',
+    intro: 'A GST invoice is the document that proves a sale and carries the tax on it. Getting the details right protects your customers’ input credit and keeps your returns matched. This guide covers what the invoice must show and how to build one each time.',
+    sections: [
+      { h: 'What a GST tax invoice must contain', p: ['The exact content depends on whether the sale is to a registered customer or to an unregistered one, and on the value. In general the invoice shows:'], list: ['Your name, address and GSTIN', 'A serial number that is unique for the financial year, and the invoice date', 'The customer’s name, address and GSTIN if they are registered', 'For each item: description, HSN code (goods) or SAC code (services), quantity and unit', 'Taxable value per item, the tax rate, and the tax amount (CGST and SGST, or IGST for interstate sales)', 'The place of supply and the total invoice value'] },
+      { h: 'Step by step', p: ['Fix your business details first, so every invoice starts from the same GSTIN and address.', 'Choose the right HSN or SAC code for each product or service.', 'Work out the tax rate for each item and the place of supply, which decides CGST and SGST or IGST.', 'Number invoices in sequence. Do not reuse a number, even for a cancelled invoice; mark it cancelled instead.', 'Check the totals: the tax on each line should add up to the tax on the invoice.', 'Give the customer a copy, either printed or as a PDF.'] },
+      { h: 'Common mistakes', p: [], list: ['Missing or wrong customer GSTIN on a sale to a registered buyer', 'Using one HSN code for different products', 'Skipping numbers or reusing them after a cancellation', 'Rounding tax differently on each line and on the total', 'Charging the wrong rate because the place of supply was not checked'] },
+      { h: 'Make it less manual', p: ['A billing system keeps the invoice numbers in sequence, works out tax from the product rate, and stores the GST details on every bill. Bizora does this when you create an invoice from the sales screen, and it prepares the monthly GST data from the same records. You still upload the return on the government portal yourself.'] },
+    ],
+    links: [['/gst-invoicing-software/', 'GST invoicing software for small business']],
+  },
+  {
+    slug: 'how-to-track-customer-payments-and-dues',
+    title: 'How to track customer payments and dues without a spreadsheet',
+    description: 'A simple method to record customer payments, match them to invoices, and see who owes you money every week. Practical steps for small shops and service businesses.',
+    h1: 'How to track customer payments and dues without a spreadsheet',
+    intro: 'Most small businesses lose track of money in the gap between an invoice and the payment that settles it. A spreadsheet works until a second payment arrives for the same bill. A clear method keeps every rupee matched to an invoice.',
+    sections: [
+      { h: 'The three records you need', p: ['Keep one record for each invoice, one for each payment, and one balance per customer. The balance is the total invoiced minus the total received. If the three always agree, the dues are right.'] },
+      { h: 'Record every payment against an invoice', p: ['When money arrives, note the date, amount, method (cash, UPI, bank transfer or cheque) and the invoice it pays. A payment that is not matched to an invoice cannot be followed up. Partial payments are normal; allocate them to the invoice they settle.'] },
+      { h: 'Make the dues visible every week', p: ['Once a week, list the customers who owe you money, oldest first. Flag invoices past their due date. Decide who to call first, and make the call on the same day.'], list: ['Oldest overdue invoices first', 'Customers who have paid part of an invoice', 'Customers close to their credit limit'] },
+      { h: 'Never silently delete a payment', p: ['If a payment was recorded wrongly, reverse it and record the right one. The history then shows what happened. Deleting it removes the trail you need when a customer disputes a balance.'] },
+      { h: 'Use software when the list grows', p: ['When you have more than a few dozen customers, a payments screen that allocates each receipt to its invoice and shows overdue dues saves time. Bizora keeps receipts linked to invoices and shows receivables by customer. See the payment tracking page for what it covers.'] },
+    ],
+    links: [['/payment-tracking-software/', 'Payment tracking and receivables software']],
+  },
+  {
+    slug: 'how-to-set-reorder-levels-for-stock',
+    title: 'How to set reorder levels so you never run out of stock',
+    description: 'How to work out when to reorder each product, using how fast it sells and how long a supplier takes to deliver. A simple method for shops, distributors and workshops.',
+    h1: 'How to set reorder levels so you never run out of stock',
+    intro: 'A reorder level is the stock count at which you place the next order. Set it too low and you lose sales while you wait for delivery. Set it too high and cash sits on the shelf. The method below uses two numbers you already know.',
+    sections: [
+      { h: 'The two numbers', p: ['Find your average daily sales of the product, and the number of days a supplier takes to deliver. Use the last one to three months of sales so one unusual week does not distort the figure.'] },
+      { h: 'The formula', p: ['Reorder level = average daily sales × supplier lead time in days, plus a safety stock for busy days.', 'Safety stock is often a few days of sales. For a fast mover that delivers in a week, a reorder level of about ten days of sales is a sensible start.'] },
+      { h: 'Review it, do not set it once', p: ['Prices, seasons and suppliers change. Review reorder levels for your top sellers each month, and every product at least each quarter.'], list: ['Raise the level for products that sold faster this month', 'Lower it for slow movers, and consider clearing old stock', 'Check that each product has a supplier who can deliver in the time you assumed'] },
+      { h: 'Record what arrives, not what was ordered', p: ['Stock should rise only for the goods that were actually received. If you count an order as stock before it arrives, your reorder alerts will be wrong and you will run out when you think you have stock.'] },
+      { h: 'Let alerts do the watching', p: ['Software can compare each product with its reorder level after every sale and receipt, and show a low-stock alert with a shortcut to a purchase order. Bizora marks products low stock at or below their reorder level and out of stock at zero. The inventory page shows the details.'] },
+    ],
+    links: [['/inventory-management-software/', 'Inventory management software for small business']],
+  },
+  {
+    slug: 'why-your-stock-count-does-not-match-the-records',
+    title: 'Why your stock count does not match the records, and how to fix it',
+    description: 'The usual reasons a physical stock count differs from the books, such as unrecorded sales and goods received late, and a routine that keeps the two in step.',
+    h1: 'Why your stock count does not match the records, and how to fix it',
+    intro: 'When the shelf and the system disagree, the cause is almost always a missed step, not a missing product. Finding it is quicker if you check the usual suspects in order.',
+    sections: [
+      { h: 'The usual causes', p: [], list: ['A sale was made without recording it, or recorded twice', 'Goods were received but the receipt was not entered, or entered for the wrong quantity', 'A return came back and was put on the shelf without a record', 'Damaged or expired items were thrown away without an adjustment', 'Two people counted or moved stock without writing it down', 'Units were mixed up, for example cartons and single pieces'] },
+      { h: 'Find the difference', p: ['Start with the product that differs most in value. Recount it. Then compare the movement history for the last week: check each sale, receipt and adjustment against the paper or the invoice behind it. The mismatch is usually one entry that is missing or doubled.'] },
+      { h: 'Correct it with a reason', p: ['Adjust the stock to the counted number and write a reason: count correction, damage, or return. Do not simply overwrite the number. The reason is what lets you see later that a product keeps getting damaged or miscounted.'] },
+      { h: 'A routine that keeps counts honest', p: ['Count a few products every day rather than everything once a year. Start with your fastest movers and the ones with the highest value. Record every receipt on the day goods arrive.'] },
+      { h: 'Use one system for each movement', p: ['A sale, a goods receipt and an adjustment should each be recorded in the same place. Bizora links each movement to the invoice, purchase or adjustment that caused it, so the history explains every change. The inventory page shows the movement history for each product.'] },
+    ],
+    links: [['/inventory-management-software/', 'Inventory management software for small business']],
+  },
+];

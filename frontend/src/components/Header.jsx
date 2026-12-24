@@ -3,6 +3,8 @@ import { BrandMark, IconArrowUpRight, IconMenu, IconX } from './Icons';
 import { InstallPwaButton } from './PwaControls';
 import { NAV_LINKS } from '../data/homepageData';
 
+const STATIC_PAGE = /^\/(articles|small-business-erp-software|gst-invoicing-software|inventory-management-software|payment-tracking-software|how-to-[a-z-]+|why-your-stock-[a-z-]+)\/?$/;
+
 export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const toggleBtnRef = useRef(null);
@@ -30,7 +32,8 @@ export function Header({ onNavigate, scrolled = false, scrollProgress = 0 }) {
   }, [drawerOpen]);
 
   const handleRouteClick = (event, path) => {
-    if (onNavigate && path.startsWith('/')) {
+    // Static pages (guides, product pages) are separate files, so they load normally instead of through the app.
+    if (onNavigate && path.startsWith('/') && !STATIC_PAGE.test(path)) {
       event.preventDefault();
       setDrawerOpen(false);
       onNavigate(path);
