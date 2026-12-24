@@ -1,54 +1,89 @@
+# =====================================================================
+# Bizora: Git ignore rules
+# Files listed here are kept out of the repository on purpose.
+# Check with:  git check-ignore -v <path>
+# =====================================================================
 
-node_modules/
+
+# ---------------------------------------------------------------------
+# 1. Secrets and local configuration (never commit these)
+# ---------------------------------------------------------------------
+# Environment files hold keys, database URLs and passwords.
 .env
 .env.*
+# The one example file is shared on purpose, with blank values only.
 !.env.example
 backend/.env
 frontend/.env
-dist/
-Small_Business_ERP_Milestone_Plan_Updated.docx
-Small_Business_ERP_Technical_Scope.docx
-~$*.docx
 
-~$*.docx
+# Private keys and service-account credentials
+*.pem
+*.key
+firebase-adminsdk*.json
+service-account*.json
 
-# Database backups contain customer data
+
+# ---------------------------------------------------------------------
+# 2. Customer data
+# ---------------------------------------------------------------------
+# Database backups contain real customer records.
 backups/
 
-# ---- Added before release ----
 
-# macOS, Windows and editor files
+# ---------------------------------------------------------------------
+# 3. Dependencies (reinstall with npm install)
+# ---------------------------------------------------------------------
+node_modules/
+
+
+# ---------------------------------------------------------------------
+# 4. Build output (regenerated on every build)
+# ---------------------------------------------------------------------
+dist/
+frontend/dist/
+backend/dist/
+.vite/
+.cache/
+*.tsbuildinfo
+
+
+# ---------------------------------------------------------------------
+# 5. Logs and test output
+# ---------------------------------------------------------------------
+*.log
+npm-debug.log*
+coverage/
+test-results/
+playwright-report/
+lighthouse-*.json
+
+
+# ---------------------------------------------------------------------
+# 6. Screenshots and working media made while testing
+# ---------------------------------------------------------------------
+# Final films and README media live in docs/assets and ARE committed.
+**/shots/
+.designforge/shots/
+# Audio used while building the narration (the mixed film is committed).
+*.aiff
+
+
+# ---------------------------------------------------------------------
+# 7. Operating system and editor files
+# ---------------------------------------------------------------------
 .DS_Store
 **/.DS_Store
 Thumbs.db
 .idea/
 .vscode/
 *.swp
+*.swo
 
-# Logs and local tooling output
-*.log
-npm-debug.log*
-.vite/
-.cache/
-coverage/
-*.tsbuildinfo
 
-# Build output
-frontend/dist/
-backend/dist/
-
-# Credentials and service keys
-*.pem
-*.key
-firebase-adminsdk*.json
-service-account*.json
-
-# Screenshots and recordings made while testing (final films live in docs/assets)
-**/shots/
-.designforge/shots/
-test-results/
-playwright-report/
-lighthouse-*.json
-
-# Working audio files used to build the films
-*.aiff
+# ---------------------------------------------------------------------
+# 8. Office documents kept outside the code
+# ---------------------------------------------------------------------
+Small_Business_ERP_Milestone_Plan_Updated.docx
+Small_Business_ERP_Technical_Scope.docx
+# Word creates temporary lock files with a leading tilde.
+~$*.docx

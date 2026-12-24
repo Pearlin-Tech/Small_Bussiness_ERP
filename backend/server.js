@@ -36,10 +36,9 @@ if (!process.env.DATABASE_URL) missingConfig.push('DATABASE_URL');
 if (!process.env.FIREBASE_PROJECT_ID) missingConfig.push('FIREBASE_PROJECT_ID');
 if (process.env.NODE_ENV === 'production' && !process.env.APP_ENCRYPTION_KEY) missingConfig.push('APP_ENCRYPTION_KEY');
 if (process.env.NODE_ENV === 'production' && process.env.ENABLE_SCHEDULER === 'true' && !process.env.CRON_SECRET) missingConfig.push('CRON_SECRET');
-if (missingConfig.length && process.env.NODE_ENV === 'production') {
-  throw new Error(`Missing required configuration: ${missingConfig.join(', ')}`);
-}
-if (missingConfig.length) console.warn(`[config] Missing settings: ${missingConfig.join(', ')}`);
+// Never stop the whole API at startup for a missing setting: that turns every request into a 500.
+// Features that need a setting report it clearly (for example, saving integration keys needs APP_ENCRYPTION_KEY).
+if (missingConfig.length) console.error(`[config] Missing settings: ${missingConfig.join(', ')}`);
 
 // Cross-origin requests are allowed only from CORS_ORIGIN. Same-origin requests (the normal Vercel setup) need no CORS.
 const allowedOrigin = process.env.CORS_ORIGIN || (process.env.VERCEL ? false : 'http://localhost:5173');
