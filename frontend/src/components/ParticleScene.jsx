@@ -86,7 +86,7 @@ export function ParticleScene({ height = 640, label = 'The Bizora mark, drawn fr
       const rect = box.getBoundingClientRect();
       const vh = window.innerHeight || 800;
       const p = clamp01((vh - rect.top) / (vh + rect.height));
-      pS += (p - pS) * 0.09; // ease the scroll so motion never jumps
+      pS += (p - pS) * 0.3; // ease the scroll so motion never jumps
       const gather = eio(clamp01(pS / 0.3)); // fully formed by the hold
       const shatter = clamp01((pS - 0.62) / 0.3);
       const theta = Math.sin((time / 1000) * 0.35) * 0.28; // slow 3D turn of the mark

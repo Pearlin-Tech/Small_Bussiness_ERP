@@ -33,12 +33,14 @@ export function ThinkingDotsBackground() {
     let offsetY = 0;
     let rafId = 0;
     let lastScrollY = window.scrollY;
+    let lastDraw = 0;
+    let scrollingUntil = 0;
     const pointer = { x: -9999, y: -9999, targetX: -9999, targetY: -9999, active: 0 };
 
     const resize = () => {
       width = Math.max(1, window.innerWidth);
       height = Math.max(1, window.innerHeight);
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
       spacing = width < 640 ? 26 : 30;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
@@ -157,8 +159,16 @@ export function ThinkingDotsBackground() {
       }
     };
 
+    const onScrollRest = () => {
+      scrollingUntil = performance.now() + 140;
+    };
+
     const tick = (now) => {
-      draw(now * 0.001);
+      // Leave the whole frame to scrolling, and otherwise redraw about 30 times a second.
+      if (now >= scrollingUntil && now - lastDraw >= 32) {
+        lastDraw = now;
+        draw(now * 0.001);
+      }
       if (!reducedMotion) {
         rafId = window.requestAnimationFrame(tick);
       } else {
@@ -189,12 +199,14 @@ export function ThinkingDotsBackground() {
     }
 
     window.addEventListener('resize', resize);
+    window.addEventListener('scroll', onScrollRest, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', onScrollRest);
       window.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerleave', onPointerLeave);
     };

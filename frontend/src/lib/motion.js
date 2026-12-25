@@ -26,7 +26,7 @@ export function initMotion() {
         }
       }
     },
-    { threshold: 0.12, rootMargin: '0px 0px -6% 0px' }
+    { threshold: 0, rootMargin: '0px 0px 20% 0px' }
   );
 
   const watched = new WeakSet();

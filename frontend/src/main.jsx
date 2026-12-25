@@ -34,7 +34,6 @@ import { OfflineBanner, UpdateBanner } from './components/PwaControls';
 import { ConfirmGate } from './components/ConfirmGate';
 import { registerPwaServiceWorker } from './lib/pwa';
 import { initMotion } from './lib/motion';
-import { initSmoothScroll } from './lib/smoothScroll';
 import { applySeo } from './lib/seo';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
@@ -218,7 +217,6 @@ function App() {
 
 registerPwaServiceWorker();
 initMotion();
-initSmoothScroll();
 
 const rootEl = document.getElementById('root');
 createRoot(rootEl).render(

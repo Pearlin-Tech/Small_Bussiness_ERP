@@ -67,7 +67,6 @@ export function HomePage({ onNavigate }) {
   const reducedMotion = usePrefersReducedMotion();
   const [scrolled, setScrolled] = useState(false);
   const [showFloatingCta, setShowFloatingCta] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
   const heroCopyRef = useRef(null);
   const heroDeviceRef = useRef(null);
   const commandDeviceRef = useRef(null);
@@ -85,7 +84,8 @@ export function HomePage({ onNavigate }) {
       setScrolled(y > 56);
       const nearBottom = maxScroll - y < 320;
       setShowFloatingCta(y > 520 && !nearBottom);
-      setScrollProgress(progress);
+      const bar = document.querySelector('.scroll-progress');
+      if (bar) bar.style.transform = `scaleX(${progress.toFixed(4)})`;
 
       if (!reducedMotion) {
         const heroRatio = Math.min(1, Math.max(0, y / 560));
@@ -156,7 +156,6 @@ export function HomePage({ onNavigate }) {
       <Header
         onNavigate={onNavigate}
         scrolled={scrolled}
-        scrollProgress={scrollProgress}
       />
 
       <main id="main-content" className="page-main">
