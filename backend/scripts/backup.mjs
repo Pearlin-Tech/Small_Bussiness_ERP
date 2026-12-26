@@ -13,6 +13,12 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+// Values pasted into a secrets box often carry quotes or spaces from a .env file; remove them.
+const clean = (v) => String(v || '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();
+for (const name of ['DATABASE_URL', 'BACKUP_KEY']) {
+  if (process.env[name] !== undefined) process.env[name] = clean(process.env[name]);
+}
+
 const MAGIC = Buffer.from('BZB1');
 const KEEP_DAYS = Number(process.env.BACKUP_KEEP_DAYS) || 30;
 const KEEP_MIN = 7;
@@ -62,7 +68,16 @@ function rowCounts(data) {
   return Object.fromEntries(Object.entries(data.tables).map(([t, rows]) => [t, rows.length]));
 }
 
+/** Stops with a plain explanation before the database is touched. */
+function checkSettings() {
+  if (!/^(postgres|postgresql|prisma|prisma\+postgres):\/\//.test(process.env.DATABASE_URL || '')) {
+    throw new Error('DATABASE_URL is missing or is not a database address (it must start with postgres:// or postgresql://).');
+  }
+  if ((process.env.BACKUP_KEY || '').length < 24) throw new Error('Set BACKUP_KEY to a passphrase of at least 24 characters.');
+}
+
 async function create() {
+  checkSettings();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const data = await snapshot();
   const plain = zlib.gzipSync(Buffer.from(JSON.stringify(data)));

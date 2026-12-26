@@ -21,11 +21,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - name: Check that the backup secrets are set
+        env:
+          DATABASE_URL: ${{ secrets.BIZORA_DATABASE_URL }}
+          BACKUP_KEY: ${{ secrets.BIZORA_BACKUP_KEY }}
+        run: |
+          missing=0
+          if [ -z "$DATABASE_URL" ]; then echo "::error title=Missing secret::Add BIZORA_DATABASE_URL in Settings > Secrets and variables > Actions."; missing=1; fi
+          if [ -z "$BACKUP_KEY" ]; then echo "::error title=Missing secret::Add BIZORA_BACKUP_KEY (at least 24 characters) in Settings > Secrets and variables > Actions."; missing=1; fi
+          exit $missing
 
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
@@ -44,10 +54,15 @@ jobs:
           BACKUP_KEY: ${{ secrets.BIZORA_BACKUP_KEY }}
           BACKUP_DIR: ${{ github.workspace }}/backups
           BACKUP_KEEP_DAYS: 14
-        run: node scripts/backup.mjs
+        run: |
+          if ! node scripts/backup.mjs 2> backup-error.txt; then
+            cat backup-error.txt
+            echo "::error title=Backup failed::$(grep -m1 -E 'backup failed' backup-error.txt | sed 's/postgres[^ ]*@[^ ]*/[database]/g' | cut -c1-200)"
+            exit 1
+          fi
 
       - name: Store the backup
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bizora-backup-${{ github.run_id }}
           path: backups/
